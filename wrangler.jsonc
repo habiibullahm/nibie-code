@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nibie-chat",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "routes": [{ "pattern": "chat.nibie.app", "custom_domain": true }],
+  // Smart placement moves the Worker close to Supabase instead of the visitor (Vercel pinned icn1).
+  "placement": { "mode": "smart" },
+  "observability": { "enabled": true },
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // Public, non-secret runtime values only. NEXT_PUBLIC_* are inlined at build time (see README). Secrets use `wrangler secret put`.
+  "vars": {
+    "NEXT_PUBLIC_APP_URL": "https://chat.nibie.app",
+    "NEXT_PUBLIC_APP_NAME": "Nibie Chat"
+  },
+  // Keep in sync with cloudflare/cron.ts. Times are UTC.
+  "triggers": { "crons": ["15 3 * * *"] }
+}

@@ -217,6 +217,31 @@ npm test --prefix apps/api
 5. Enable Email auth and configure Google OAuth provider
 6. Run `npm run db:migrate` to apply schema
 
+### Deploy on Cloudflare Workers
+
+`npm run build` stays the plain Next.js build that Vercel uses. The Cloudflare path wraps it with `@opennextjs/cloudflare` and deploys Worker `nibie-chat` on `chat.nibie.app` (`wrangler.jsonc`, `open-next.config.ts`, `cloudflare/`). Smart placement is on, and the incremental cache is a read-only cache over the static assets, so there are no KV, R2 or D1 bindings.
+
+```bash
+npm run cf:build     # next build + OpenNext bundle into .open-next/
+npm run cf:preview   # local workerd preview (add `-- --test-scheduled` to try cron triggers)
+npm run cf:deploy    # wrangler deploy; run only when you mean to ship
+```
+
+Set the build-time variables in the shell or CI that runs `cf:build`. `NEXT_PUBLIC_*` values are inlined into the bundle, and the production build requires an HTTPS `NEXT_PUBLIC_APP_URL`. Set Worker secrets with `npx wrangler secret put <NAME>`. Never put secrets in `wrangler.jsonc` or commit `.dev.vars`; use `.dev.vars` (gitignored) for local preview only.
+
+- Build-time public: `NEXT_PUBLIC_APP_URL` (`https://chat.nibie.app`), `NEXT_PUBLIC_APP_NAME` (`Nibie Chat`), `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY`).
+- Worker secrets: `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, `PROVIDER_SECRET_KEY`, `SUMOPOD_API_KEY`, `SUMOPOD_BASE_URL`, `OPENAI_API_KEY`, `TAVILY_API_KEY`; optional `OPENAI_BASE_URL`, `GITHUB_TOKEN`.
+- Worker plain variables (optional): `SUMOPOD_MODEL_FAST`, `OPENAI_MODEL_BALANCED`, `OPENAI_MODEL_HIGH`, `OPENAI_BALANCED_REASONING_EFFORT`, `OPENAI_HIGH_REASONING_EFFORT`, `AI_SPEND_LIMIT_USER_DAILY_USD`, `AI_SPEND_LIMIT_GLOBAL_HOURLY_USD`, `WEB_SEARCH_PROVIDER`, `WEB_SEARCH_MAX_RESULTS`, `WEB_FETCH_MAX_PAGES`, `WEB_CONTEXT_MAX_SOURCES`, `GITHUB_READ_USE_TOKEN`, `GITHUB_API_BASE_URL`, `GITHUB_API_TIMEOUT_MS`.
+- Never set on the Worker: `DATABASE_URL` (migrations only), `TEST_DATABASE_URL`, `ALLOW_TEST_DATABASE_RESET`, `E2E_*`, `VERCEL_*`.
+
+Cron triggers replace `vercel.json` crons. `cloudflare/worker.ts` re-exports the OpenNext `fetch` handler and adds `scheduled()`, which calls the matching route in-process with `Authorization: Bearer $CRON_SECRET` (`cloudflare/cron.ts` maps schedule to route; `wrangler.jsonc` `triggers.crons` must list the same schedules, UTC):
+
+| Schedule | Route |
+| --- | --- |
+| `15 3 * * *` | `/api/cron/purge-temporary-chats` |
+
+`/api/cron/reconcile-usage` is not scheduled, matching Vercel. The Worker bundle is about 4.3 MB gzipped, which needs the Workers Paid plan.
+
 ### Testing
 
 **Integration Tests** require a local PostgreSQL database named exactly `nibie_ai` and the explicit opt-in `ALLOW_TEST_DATABASE_RESET=1`. These tests reset the database on every run.
