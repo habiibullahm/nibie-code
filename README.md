@@ -1,10 +1,10 @@
-# Nibie
+# Nibie Chat
 
 **A personal AI workspace for thinking, research, and continued work—with less repetition.**
 
 [Try the demo](https://nibie-ai.vercel.app/demo)
 
-![Nibie demo](docs/screenshots/nibie-demo.gif)
+![Nibie Chat demo](docs/screenshots/nibie-demo.gif)
 
 🔗 **Live App:** [https://nibie-ai.vercel.app/](https://nibie-ai.vercel.app/)
 
@@ -13,9 +13,9 @@
 ![Nibie Chat Interface](docs/screenshots/hero.png)
 *Nibie's main interface showing chat with Rooms sidebar, conversation history, and the composer*
 
-## What is Nibie?
+## What is Nibie Chat?
 
-Nibie is a full-stack personal AI workspace built with:
+Nibie Chat is a full-stack personal AI workspace built with:
 
 - **Rooms** — Organized workspaces with briefs, instructions, and pinned context
 - **Explicit Memory** — Save, edit, and reuse facts across conversations

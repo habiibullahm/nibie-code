@@ -7,16 +7,17 @@ describe("getProductName", () => {
   });
 
   it("falls back to the approved product name when unset or blank", () => {
-    expect(getProductName({})).toBe("Nibie");
-    expect(getProductName({ NEXT_PUBLIC_APP_NAME: "  " })).toBe("Nibie");
+    expect(getProductName({})).toBe("Nibie Chat");
+    expect(getProductName({ NEXT_PUBLIC_APP_NAME: "  " })).toBe("Nibie Chat");
   });
 });
 
 describe("brand slot", () => {
   it("sets the wordmark with a capital first letter from the product name", () => {
-    expect(getWordmark({})).toBe("Nibie");
+    expect(getWordmark({})).toBe("Nibie Chat");
     expect(getWordmark({ NEXT_PUBLIC_APP_NAME: "Nibie" })).toBe("Nibie");
     expect(getWordmark({ NEXT_PUBLIC_APP_NAME: "nIBIE" })).toBe("Nibie");
+    expect(getWordmark({ NEXT_PUBLIC_APP_NAME: "nibie CHAT" })).toBe("Nibie Chat");
   });
 
   it("points the mark slot at the logo asset", () => {

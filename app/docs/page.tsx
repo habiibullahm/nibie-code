@@ -4,12 +4,14 @@ import { ArrowUpRight, BookOpen } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { absolutePublicUrl, publicShareImage } from "@/lib/config/public-metadata";
 import { SiteHeader } from "@/components/site-header";
+import { getProductName } from "@/lib/config/branding";
 import { chatPath } from "@/lib/routes";
 import "../landing.css";
 import "./docs.css";
 
 const description = "Learn how to use Nibie: conversations, models, Rooms, personalization, and your data controls.";
 const canonical = absolutePublicUrl("/docs");
+const docsTitle = `Docs · ${getProductName()}`;
 const image = publicShareImage();
 
 export const metadata: Metadata = {
@@ -17,16 +19,16 @@ export const metadata: Metadata = {
   description,
   ...(canonical ? { alternates: { canonical } } : {}),
   openGraph: {
-    title: "Docs · Nibie",
+    title: docsTitle,
     description,
     ...(canonical ? { url: canonical } : {}),
-    siteName: "Nibie",
+    siteName: getProductName(),
     type: "website",
     ...(image ? { images: [image] } : {}),
   },
   twitter: {
     card: image ? "summary_large_image" : "summary",
-    title: "Docs · Nibie",
+    title: docsTitle,
     description,
     ...(image ? { images: [image] } : {}),
   },
@@ -52,7 +54,7 @@ export default function DocsPage() {
     <SiteHeader currentPage="docs" />
     <div className="landing-shell docs-layout">
       <aside className="docs-sidebar">
-        <p className="docs-nav-title"><BookOpen size={16} aria-hidden="true" /> Nibie docs</p>
+        <p className="docs-nav-title"><BookOpen size={16} aria-hidden="true" /> {getProductName()} docs</p>
         <nav aria-label="Documentation topics">
           {topics.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
         </nav>
@@ -71,7 +73,7 @@ export default function DocsPage() {
           <p className="docs-lede">Everything you need to start a conversation, organize your thinking, and make Nibie feel more like yours.</p>
           <div className="docs-start">
             <div><strong>Your first conversation</strong><p>Bring a question, a rough draft, or an idea. Start there.</p></div>
-            <Link href={chatPath}>Open Nibie <ArrowUpRight size={16} aria-hidden="true" /></Link>
+            <Link href={chatPath}>Open {getProductName()} <ArrowUpRight size={16} aria-hidden="true" /></Link>
           </div>
         </div>
 
@@ -202,9 +204,9 @@ export default function DocsPage() {
         <Link href="/#product">Product</Link>
         <Link href="/docs" aria-current="page">Docs</Link>
         <Link href="/privacy">Privacy</Link>
-        <Link href={chatPath}>Open Nibie</Link>
+        <Link href={chatPath}>Open {getProductName()}</Link>
       </nav>
-      <p className="landing-footer-meta">© 2026 Nibie</p>
+      <p className="landing-footer-meta">© 2026 {getProductName()}</p>
     </footer>
   </div>;
 }

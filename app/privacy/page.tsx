@@ -81,9 +81,9 @@ export default function PrivacyPage() {
         <Link href="/#product">Product</Link>
         <Link href="/privacy" aria-current="page">Privacy</Link>
         <Link href="/docs">Docs</Link>
-        <Link href={chatPath}>Open Nibie</Link>
+        <Link href={chatPath}>Open {getProductName()}</Link>
       </nav>
-      <p className="landing-footer-meta">© 2026 Nibie</p>
+      <p className="landing-footer-meta">© 2026 {getProductName()}</p>
     </footer>
   </div>;
 }

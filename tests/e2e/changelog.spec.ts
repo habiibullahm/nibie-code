@@ -25,7 +25,7 @@ test("public changelog retains semantic release hierarchy and existing metadata"
 
   await expect(page.getByRole("heading", { level: 1, name: "Changelog" })).toBeVisible();
   await expect(page.getByText("Product updates", { exact: true })).toBeVisible();
-  await expect(page.getByText("What's new in Nibie.", { exact: true })).toBeVisible();
+  await expect(page.getByText("What's new in Nibie Chat.", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "Unreleased" })).toBeVisible();
   await expect(page.getByText("In progress", { exact: true })).toBeVisible();
   await expect(page.locator(".changelog-entry--unreleased .changelog-date")).toHaveCount(0);
@@ -39,8 +39,8 @@ test("public changelog retains semantic release hierarchy and existing metadata"
   await expect(attachmentNote).not.toContainText("**");
   await expect(attachmentNote).not.toContainText("](");
   await expect(page.locator(".changelog-column")).not.toContainText(/GET \/api\/health|Vercel|release:check|request id|integration test suite/i);
-  await expect(page).toHaveTitle("Nibie Changelog");
-  await expect(page.locator("meta[name='description']")).toHaveAttribute("content", "Product updates, improvements, and fixes for Nibie.");
+  await expect(page).toHaveTitle("Nibie Chat Changelog");
+  await expect(page.locator("meta[name='description']")).toHaveAttribute("content", "Product updates, improvements, and fixes for Nibie Chat.");
   await expect(page.getByRole("link", { name: "Changelog", exact: true }).last()).toHaveAttribute("aria-current", "page");
 });
 

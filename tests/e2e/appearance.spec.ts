@@ -94,13 +94,13 @@ test.describe("theme", () => {
 test.describe("brand", () => {
   test("shows the lowercase wordmark with the logo mark and keeps a clean, consistent name", async ({ page }) => {
     await page.goto("/login");
-    const brand = page.getByRole("link", { name: "Nibie", exact: true });
-    await expect(brand).toContainText("Nibie");
+    const brand = page.getByRole("link", { name: "Nibie Chat", exact: true });
+    await expect(brand).toContainText("Nibie Chat");
     await expect(brand.locator(".brand-mark svg")).toBeVisible();
-    await expect(page).toHaveTitle("Nibie");
+    await expect(page).toHaveTitle("Nibie Chat");
     await expect(page.locator('link[rel~="icon"]').first()).toHaveAttribute("href", /icon/);
     await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveCount(1);
-    await expect(page.locator('meta[name="application-name"]')).toHaveAttribute("content", "Nibie");
+    await expect(page.locator('meta[name="application-name"]')).toHaveAttribute("content", "Nibie Chat");
     await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#171717");
   });
 });

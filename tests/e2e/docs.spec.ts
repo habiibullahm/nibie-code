@@ -9,7 +9,7 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     await page.goto("/");
     await page.getByRole("navigation", { name: "Footer", exact: true }).getByRole("link", { name: "Docs", exact: true }).click();
     await expect(page).toHaveURL(/\/docs$/);
-    await expect(page).toHaveTitle("Docs · Nibie");
+    await expect(page).toHaveTitle("Docs · Nibie Chat");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Make yourself at home.");
 
     await page.screenshot({ path: testInfo.outputPath("docs-dark.png"), animations: "disabled" });
