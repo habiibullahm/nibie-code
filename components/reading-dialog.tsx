@@ -34,7 +34,7 @@ function ReadingDialog({ url, onClose }: { url: string; onClose: () => void }) {
     return () => controller.abort();
   }, [url]);
 
-  return <dialog ref={dialogRef} className="reading-dialog" aria-labelledby={titleId} onKeyDown={(event) => event.stopPropagation()} onCancel={(event) => { event.preventDefault(); onClose(); }} onClose={onClose}>
+  return <dialog ref={dialogRef} className="reading-dialog" aria-labelledby={titleId} onKeyDown={(event) => event.stopPropagation()} onCancel={(event) => { event.preventDefault(); onClose(); }}>
     <div className="reading-dialog-head">
       <h2 id={titleId}>What Nibie read</h2>
       <button type="button" className="attachment-chip-action" aria-label="Close" title="Close" onClick={onClose}><X size={14} aria-hidden="true" /></button>
@@ -54,7 +54,8 @@ export function ReadingButton({ url }: { url: string }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   function close() {
     setOpen(false);
-    buttonRef.current?.focus();
+    // The page is inert until the modal unmounts and closes, so focus after the commit.
+    requestAnimationFrame(() => buttonRef.current?.focus());
   }
   return <>
     <button ref={buttonRef} type="button" className="attachment-chip-action" aria-label="What Nibie read" title="What Nibie read" onClick={() => setOpen(true)}><ScanText size={13} aria-hidden="true" /></button>
