@@ -33,6 +33,8 @@ What's new in Nibie Chat.
 
 ### Fixed
 
+- The Nibie Chat name in the sidebar and header no longer flickers while a page loads.
+- Opening Sign in or Sign up while you're already signed in takes you straight to chat.
 - Web and GitHub Actions stop waiting when cancelled or timed out, and discard late results instead of presenting them as a successful check.
 - Workbench downloads preserve emoji in long document filenames instead of failing during export.
 - Replies receive an explicit notice only when earlier thread messages are missing, and context details distinguish the history limit from messages that did not fit.
@@ -50,6 +52,7 @@ What's new in Nibie Chat.
 
 ### Changed
 
+- Nibie Chat now lives at chat.nibie.app.
 - The product is now named Nibie Chat. The new name appears in the header, sidebar, page titles, docs, privacy, and changelog; Nibie is still the name of the assistant you talk to.
 
 - The landing page now leads with Try the demo, a product mock from the recorded demo, and three claims that match the product: Rooms, Fast / Balanced / High per message, and saved threads. Header, GitHub, and footer links stay on existing pages.
