@@ -2,11 +2,11 @@
 
 **A personal AI workspace for thinking, research, and continued work—with less repetition.**
 
-[Try the demo](https://nibie-ai.vercel.app/demo)
+[Try the demo](https://chat.nibie.app/demo)
 
 ![Nibie Chat demo](docs/screenshots/nibie-demo.gif)
 
-🔗 **Live App:** [https://nibie-ai.vercel.app/](https://nibie-ai.vercel.app/)
+🔗 **Live App:** [https://chat.nibie.app/](https://chat.nibie.app/)
 
 > It's a context-aware workspace where you can organize work into **Rooms**, keep explicit **Memory** across conversations, retrieve from uploaded files, and continue projects without repeatedly explaining yourself.
 
@@ -131,7 +131,7 @@ Nibie has comprehensive test coverage across multiple layers:
 
 ## Status
 
-**Production:** Next.js serves all production traffic at [nibie-ai.vercel.app](https://nibie-ai.vercel.app/).
+**Production:** [chat.nibie.app](https://chat.nibie.app/) runs on Cloudflare Workers (see "Deploy on Cloudflare Workers"). The Vercel deployment at [nibie-ai.vercel.app](https://nibie-ai.vercel.app/) stays up as a fallback until it is retired.
 
 **In Progress:** A Fastify API (`apps/api`) with health checks, request IDs, JWT auth verification, preference routes, and account export is implemented and tested (using `inject()`), but **not yet cut over to production**. Production traffic will remain on Next.js route handlers until operational migration gates are met. See [`docs/architecture/BACKEND_V2.md`](docs/architecture/BACKEND_V2.md) for the full migration plan.
 
@@ -309,4 +309,4 @@ This is a personal portfolio project by Muhammad ([@habiibullahm](https://github
 ---
 
 Built by **Muhammad** • Backend & Full-Stack Developer  
-🌐 [nibie-ai.vercel.app](https://nibie-ai.vercel.app/) | 📧 Open to remote full-stack and AI engineering opportunities
+🌐 [chat.nibie.app](https://chat.nibie.app/) | 📧 Open to remote full-stack and AI engineering opportunities
