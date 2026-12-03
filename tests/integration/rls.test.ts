@@ -128,6 +128,7 @@ describe("Supabase row-level security", () => {
     await sql`drop table if exists public.attachment_upload_sessions cascade`;
     await sql`drop table if exists public.message_attachments cascade`;
     await sql`drop table if exists public.workbench_document_versions cascade`;
+    await sql`drop table if exists public.file_read_runs cascade`;
     await sql`drop table if exists public.workbench_revision_runs cascade`;
     await sql`drop table if exists public.workbench_documents cascade`;
     // Chunks reference room_files; drop them first so a re-migrate after incomplete cleanup cannot hit 42P07.
@@ -653,6 +654,12 @@ describe("Supabase row-level security", () => {
         (user_id, document_id, status, instruction, base_revision, base_title, base_content)
       values (${userB}, ${docGeneral}, 'generating', 'Steal', 2, 'CAS', 'next')
     `)).rejects.toThrow();
+
+    const fileRunId = randomUUID();
+    await asUser(userA, (tx) => tx`insert into public.file_read_runs (id, user_id, source_key) values (${fileRunId}, ${userA}, 'test-source')`);
+    expect(await asUser(userB, (tx) => tx`select id from public.file_read_runs where id = ${fileRunId}`)).toHaveLength(0);
+    expect(await asUser(userB, (tx) => tx`update public.file_read_runs set status = 'failed' where id = ${fileRunId} returning id`)).toHaveLength(0);
+    await expect(asUser(userA, (tx) => tx`insert into public.file_read_runs (user_id, source_key) values (${userA}, 'test-source')`)).rejects.toMatchObject({ code: '23505' });
 
     const versionId = randomUUID();
     await asUser(userA, (tx) => tx`
@@ -1218,6 +1225,12 @@ describe("Supabase row-level security", () => {
     beforeAll(async () => {
       await sql`insert into auth.users (id) values (${owner}), (${stranger})`;
       await sql`insert into public.conversations (id, user_id, title) values (${thread}, ${owner}, 'Attachments'), (${otherThread}, ${owner}, 'Other'), (${strangerThread}, ${stranger}, 'Stranger')`;
+    });
+
+    it("accepts vision images and rejects unknown read methods", async () => {
+      const [row] = await asUser(owner, (tx) => tx`insert into public.message_attachments (user_id, original_name, mime_type, size_bytes, extracted_text, read_by) values (${owner}, 'image.png', 'image/png', 64, 'content', 'vision') returning read_by`);
+      expect(row.read_by).toBe('vision');
+      await expect(asUser(owner, (tx) => tx`insert into public.message_attachments (user_id, original_name, mime_type, size_bytes, extracted_text, read_by) values (${owner}, 'image.png', 'image/png', 64, 'content', 'ocr')`)).rejects.toMatchObject({ code: '23514' });
     });
 
     it("has row-level security enabled and forced on the attachments table", async () => {

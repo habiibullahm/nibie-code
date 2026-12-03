@@ -26,3 +26,21 @@ describe("migration journal", () => {
     expect(outOfOrder).toEqual([]);
   });
 });
+
+
+describe("image reading migration", () => {
+  it("registers the schema, MIME types, and secured reservation functions", () => {
+    const journal = JSON.parse(readFileSync(join(directory, "meta", "_journal.json"), "utf8")) as { entries: { tag: string }[] };
+    expect(journal.entries.map((entry) => entry.tag)).toContain("0031_image_reading");
+    const migration = readFileSync(join(directory, "0031_image_reading.sql"), "utf8");
+    expect(migration).toContain("file_read_runs");
+    expect(migration).toContain("FORCE ROW LEVEL SECURITY");
+    expect(migration).toContain("read_by");
+    for (const mime of ["image/png", "image/jpeg", "image/webp"]) {
+      expect(migration.split(`'${mime}'`).length - 1).toBeGreaterThanOrEqual(6);
+    }
+    for (const name of ["reserve_weekly_ai_usage", "reserve_ai_spend"]) {
+      expect(migration).toMatch(new RegExp(`CREATE OR REPLACE FUNCTION public\\.${name}\\([\\s\\S]*?LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''`));
+    }
+  });
+});

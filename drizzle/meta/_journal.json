@@ -218,6 +218,13 @@
       "when": 1791610000000,
       "tag": "0030_custom_agents",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796321570171,
+      "tag": "0031_image_reading",
+      "breakpoints": true
     }
   ]
 }
