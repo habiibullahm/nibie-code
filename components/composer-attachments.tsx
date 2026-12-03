@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FileText, RotateCcw, X } from "lucide-react";
-import { attachmentTypeLabel, ATTACHMENT_TYPES, formatBytes, MAX_ATTACHMENTS_PER_MESSAGE, MAX_ATTACHMENTS_TOTAL_BYTES } from "@/lib/attachments/limits";
-import { attachmentErrors, checkAttachmentFile } from "@/lib/attachments/rules";
+import { attachmentTypeLabel, formatBytes } from "@/lib/attachments/limits";
+import { createAddGuard, planAttachmentAdd } from "@/lib/attachments/draft-add";
 import type { AttachmentSummary } from "@/lib/attachments/types";
 import { prepareUploadFile, putFileViaSignedTus, type TusUploadTicket } from "@/lib/attachments/upload-client";
 
@@ -37,14 +37,22 @@ async function cancelStaging(uploadId: string) {
 
 // Draft attachments: validate → upload-init → TUS staging → finalize (extract text, keep durable original, drop staging).
 export function useDraftAttachments() {
-  const [items, setItems] = useState<DraftAttachment[]>([]);
+  const [items, setItemsState] = useState<DraftAttachment[]>([]);
+  // The ref moves with every change, not after the next commit, so limit checks in an add that resolves late see the latest items.
+  const itemsRef = useRef(items);
+  const setItems = useCallback((next: DraftAttachment[] | ((current: DraftAttachment[]) => DraftAttachment[])) => {
+    itemsRef.current = typeof next === "function" ? next(itemsRef.current) : next;
+    setItemsState(next);
+  }, []);
   const [notice, setNotice] = useState("");
   const controllers = useRef(new Map<string, AbortController>());
-  useEffect(() => () => { for (const controller of controllers.current.values()) controller.abort(); }, []);
+  const [pending, setPending] = useState(0);
+  const addGuard = useRef(createAddGuard());
+  useEffect(() => { const guard = addGuard.current; const active = controllers.current; return () => { guard.invalidate(); for (const controller of active.values()) controller.abort(); }; }, []);
 
   const update = useCallback((key: string, patch: Partial<DraftAttachment>) => {
     setItems((current) => current.map((item) => item.key === key ? { ...item, ...patch } : item));
-  }, []);
+  }, [setItems]);
 
   const upload = useCallback(async (key: string, file: File) => {
     const controller = new AbortController();
@@ -115,37 +123,22 @@ export function useDraftAttachments() {
     }
   }, [update]);
 
-  // Downscale first, so the size limits apply to what is actually uploaded. Reads the latest items after the await.
-  const itemsRef = useRef(items);
-  useEffect(() => { itemsRef.current = items; }, [items]);
-
+  // Downscale first, so the size limits apply to what is actually uploaded.
   const add = useCallback(async (picked: File[]) => {
     if (!picked.length) return;
     setNotice("");
-    const files = await Promise.all(picked.map(prepareUploadFile));
-    const accepted: DraftAttachment[] = [];
-    const kept = itemsRef.current.filter((item) => item.status !== "error");
-    let count = kept.length;
-    let total = kept.reduce((sum, item) => sum + item.sizeBytes, 0);
-    let refused = "";
-    for (const file of files) {
-      const key = crypto.randomUUID();
-      const checked = checkAttachmentFile(file);
-      if ("error" in checked) {
-        accepted.push({ key, name: file.name || "File", sizeBytes: file.size, typeLabel: "File", status: "error", error: checked.error, retryable: false });
-        continue;
-      }
-      if (count >= MAX_ATTACHMENTS_PER_MESSAGE) { refused = attachmentErrors.tooMany; continue; }
-      if (total + file.size > MAX_ATTACHMENTS_TOTAL_BYTES) { refused = attachmentErrors.totalTooLarge; continue; }
-      count += 1;
-      total += file.size;
-      accepted.push({ key, name: checked.name, sizeBytes: file.size, typeLabel: ATTACHMENT_TYPES[checked.extension].label, status: "uploading", retryable: false, file });
-    }
+    // A reset or unmount while images decode must not start uploads (each image read is a paid call).
+    const current = addGuard.current.begin();
+    setPending((count) => count + 1);
+    let files: File[];
+    try { files = await Promise.all(picked.map(prepareUploadFile)); } finally { if (current()) setPending((count) => count - 1); }
+    if (!current()) return;
+    const { accepted, refused } = planAttachmentAdd(itemsRef.current, files);
     if (refused) setNotice(refused);
     if (!accepted.length) return;
-    setItems((current) => [...current, ...accepted]);
+    setItems((existing) => [...existing, ...accepted]);
     for (const item of accepted) if (item.status === "uploading" && item.file) void upload(item.key, item.file);
-  }, [upload]);
+  }, [setItems, upload]);
 
   const remove = useCallback((key: string) => {
     setNotice("");
@@ -155,7 +148,7 @@ export function useDraftAttachments() {
     if (item?.uploadId && item.status === "uploading") void cancelStaging(item.uploadId);
     if (item?.attachment) void fetch(`/api/chat/attachments/${item.attachment.id}`, { method: "DELETE" }).catch(() => undefined);
     setItems((current) => current.filter((entry) => entry.key !== key));
-  }, [items]);
+  }, [items, setItems]);
 
   const retry = useCallback((key: string) => {
     const item = items.find((entry) => entry.key === key);
@@ -168,17 +161,19 @@ export function useDraftAttachments() {
   const reset = useCallback(() => {
     for (const controller of controllers.current.values()) controller.abort();
     controllers.current.clear();
+    addGuard.current.invalidate();
+    setPending(0);
     setItems([]);
     setNotice("");
-  }, []);
+  }, [setItems]);
   const restore = useCallback((attachments: AttachmentSummary[]) => {
     if (!attachments.length) return;
     setItems((current) => current.length ? current : attachments.map((attachment) => ({
       key: attachment.id, name: attachment.name, sizeBytes: attachment.sizeBytes, typeLabel: attachmentTypeLabel(attachment.mimeType, attachment.readBy), status: "ready" as const, retryable: false, attachment,
     })));
-  }, []);
+  }, [setItems]);
 
-  const uploading = items.some((item) => item.status === "uploading");
+  const uploading = pending > 0 || items.some((item) => item.status === "uploading");
   const failed = items.some((item) => item.status === "error");
   return { items, notice, add, remove, retry, ready, reset, restore, uploading, failed };
 }

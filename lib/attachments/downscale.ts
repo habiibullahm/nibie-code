@@ -34,6 +34,7 @@ export async function downscaleImage(file: File): Promise<File> {
       context.fillRect(0, 0, size.width, size.height);
       context.drawImage(bitmap, 0, 0, size.width, size.height);
       const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.85 });
+      if (blob.type !== "image/jpeg") return file;
       return new File([blob], `${file.name.replace(/\.[^.]+$/, "")}.jpg`, { type: "image/jpeg", lastModified: file.lastModified });
     } finally {
       bitmap.close();
