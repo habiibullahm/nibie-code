@@ -14,6 +14,7 @@ import { DELETE } from "../../app/api/chat/attachments/[attachmentId]/route";
 import { GET as downloadAttachment } from "../../app/api/chat/attachments/[attachmentId]/download/route";
 import { addUserMessageAction, startConversationAction } from "../../app/actions/chat";
 import { CHAT_ATTACHMENTS_BUCKET, MAX_ATTACHMENT_BYTES } from "../../lib/attachments/limits";
+import { tooManyDrafts } from "../../lib/attachments/service";
 import { finalizeAttachmentUpload, type AttachmentUploadClient } from "../../lib/attachments/storage";
 import type { MeteredReadResult } from "../../lib/files/metered-read";
 import { attachmentErrors } from "../../lib/attachments/rules";
@@ -312,7 +313,9 @@ describe("finalizeAttachmentUpload for an image", () => {
     error: null,
   });
   const savedRow = { id: attachmentId, original_name: "shot.png", mime_type: "image/png", size_bytes: pngBytes.byteLength, truncated: false, page_count: null, read_by: "vision" };
-  const saveQueue = () => [{ data: [], error: null }, { data: null, error: null, count: 0 }, { data: savedRow, error: null }];
+  const capacityQueue = () => [{ data: [], error: null }, { data: null, error: null, count: 0 }];
+  // Draft limit check before the read, then the same check and the insert at save.
+  const saveQueue = () => [...capacityQueue(), ...capacityQueue(), { data: savedRow, error: null }];
   const asUpload = (client: ReturnType<typeof sessionClient>) => client as unknown as AttachmentUploadClient;
   const finalize = (client: ReturnType<typeof sessionClient>, read: (file: never) => Promise<MeteredReadResult>) =>
     finalizeAttachmentUpload(asUpload(client), owner, imageUpload, Date.now(), { read: read as never });
@@ -341,7 +344,7 @@ describe("finalizeAttachmentUpload for an image", () => {
     const calls: unknown[][] = [];
     const client = sessionClient({
       calls,
-      fromResults: { attachment_upload_sessions: [sessionRow(), sessionRow(), { data: null, error: null }], message_attachments: saveQueue() },
+      fromResults: { attachment_upload_sessions: [sessionRow(), sessionRow(), { data: null, error: null }], message_attachments: [...capacityQueue(), ...saveQueue()] },
       download: { data: new Blob([pngBytes]), error: null },
     });
     const failing = vi.fn(async (): Promise<MeteredReadResult> => ({ ok: false, error: "Reading that file took too long. Please try again.", status: 504 }));
@@ -354,6 +357,18 @@ describe("finalizeAttachmentUpload for an image", () => {
     const second = await finalize(client, succeeding);
     expect(second.data).toMatchObject({ readBy: "vision" });
     expect(client._storage.remove).toHaveBeenCalledWith([imagePath]);
+  });
+
+  it("refuses at the draft limit before reading or charging, and keeps staging", async () => {
+    const client = sessionClient({
+      fromResults: { attachment_upload_sessions: [sessionRow()], message_attachments: [{ data: [], error: null }, { data: null, error: null, count: 20 }] },
+      download: { data: new Blob([pngBytes]), error: null },
+    });
+    const read = vi.fn(async (): Promise<MeteredReadResult> => ({ ok: true, text: "x", truncated: false }));
+    expect(await finalize(client, read)).toEqual({ error: tooManyDrafts });
+    expect(read).not.toHaveBeenCalled();
+    expect(client._storage.remove).not.toHaveBeenCalled();
+    expect(client._storage.upload).not.toHaveBeenCalled();
   });
 
   it("keeps staging when the weekly limit refuses the read", async () => {

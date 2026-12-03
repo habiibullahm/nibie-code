@@ -14,6 +14,7 @@ import {
 import { attachmentErrors, attachmentName, checkAttachmentFile } from "@/lib/attachments/rules";
 import {
   attachmentsUnavailable,
+  checkDraftCapacity,
   purgeExpiredDraftAttachments,
   saveDraftAttachment,
   tooManyDrafts,
@@ -285,8 +286,12 @@ export async function finalizeAttachmentUpload(
   }
 
   if (!options.read) return { error: "Reading images isn't available right now.", status: 503 };
+  // Name, size and bytes were checked above; check the draft limit too, so a read that is charged can't then fail at save.
+  const capacity = await checkDraftCapacity(client, ownerId, now);
+  if (capacity.error) return capacity;
   const read = await options.read({ kind: checked.needsReading.kind, mimeType: checked.needsReading.mimeType, filename: session.original_name, bytes, sourceKey: `upload:${uploadId}` });
   if (!read.ok) return { error: read.error, status: read.status };
+  // shortcut: a rare storage or insert failure after a good read is retried with a second read and charge, add reuse of the complete run if it shows up.
   const saved = await saveDraftAttachment(client, ownerId, file, now, { text: read.text, truncated: read.truncated });
   if (saved.data) await dropStaging();
   return saved;

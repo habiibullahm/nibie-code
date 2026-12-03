@@ -58,6 +58,19 @@ export async function purgeExpiredDraftAttachments(client: AttachmentClient, own
   }
 }
 
+// Purges expired drafts, then refuses when the owner already holds the maximum of unsent drafts.
+export async function checkDraftCapacity(client: AttachmentClient, ownerId: string, now = Date.now()): Promise<{ error?: string }> {
+  await purgeExpiredDraftAttachments(client, ownerId, now);
+  const counted = await client.from("message_attachments").select("id", { count: "exact", head: true }).is("message_id", null);
+  if (schemaUnavailable(counted.error)) return { error: attachmentsUnavailable };
+  if (counted.error) {
+    logError("attachment.save.failed", { code: operationalCodes.attachmentSaveFailed, stage: "count" });
+    return { error: attachmentErrors.saveFailed };
+  }
+  if ((counted.count ?? 0) >= MAX_DRAFT_ATTACHMENTS) return { error: tooManyDrafts };
+  return {};
+}
+
 // Text read from an image or scanned PDF by the vision reader, saved in place of extracted text.
 export type PreReadAttachment = { text: string; truncated: boolean };
 
@@ -85,14 +98,8 @@ export async function saveDraftAttachment(
   if ("error" in named) return { error: named.error };
 
   const table = () => client.from("message_attachments");
-  await purgeExpiredDraftAttachments(client, ownerId, now);
-  const counted = await table().select("id", { count: "exact", head: true }).is("message_id", null);
-  if (schemaUnavailable(counted.error)) return { error: attachmentsUnavailable };
-  if (counted.error) {
-    logError("attachment.save.failed", { code: operationalCodes.attachmentSaveFailed, stage: "count" });
-    return { error: attachmentErrors.saveFailed };
-  }
-  if ((counted.count ?? 0) >= MAX_DRAFT_ATTACHMENTS) return { error: tooManyDrafts };
+  const capacity = await checkDraftCapacity(client, ownerId, now);
+  if (capacity.error) return capacity;
 
   const attachmentId = randomUUID();
   const storagePath = buildAttachmentStoragePath(ownerId, attachmentId, named.extension);
