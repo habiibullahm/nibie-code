@@ -59,6 +59,10 @@ function requestHeaders(apiKey: string, extra?: { name: string; value: string }[
 }
 
 export async function streamRoute(route: ModelRoute, messages: ProviderMessage[], signal: AbortSignal, extraHeaders?: { name: string; value: string }[]): Promise<ReadableStream<Uint8Array>> {
+  return postChatCompletion(route, requestBodies[route.provider](route, messages), signal, extraHeaders);
+}
+
+async function postChatCompletion(route: ModelRoute, body: unknown, signal: AbortSignal, extraHeaders?: { name: string; value: string }[]): Promise<ReadableStream<Uint8Array>> {
   let response: Response;
   try {
     response = await fetch(`${route.baseUrl}/chat/completions`, {
@@ -66,7 +70,7 @@ export async function streamRoute(route: ModelRoute, messages: ProviderMessage[]
       redirect: "manual",
       signal,
       headers: requestHeaders(route.apiKey, extraHeaders),
-      body: JSON.stringify(requestBodies[route.provider](route, messages)),
+      body: JSON.stringify(body),
     });
   } catch (error) {
     if (signal.aborted) throw error;
@@ -78,6 +82,25 @@ export async function streamRoute(route: ModelRoute, messages: ProviderMessage[]
     throw mapProviderFailure(response.status, code);
   }
   return response.body;
+}
+
+// One-shot vision read: a single user turn carrying a file part. Kept apart from ProviderMessage so chat requests are unchanged.
+export type VisionPart =
+  | { kind: "image"; mimeType: string; base64: string }
+  | { kind: "pdf"; filename: string; base64: string };
+
+export async function streamVisionRoute(route: ModelRoute, part: VisionPart, prompt: string, signal: AbortSignal): Promise<ReadableStream<Uint8Array>> {
+  const filePart = part.kind === "image"
+    ? { type: "image_url", image_url: { url: `data:${part.mimeType};base64,${part.base64}` } }
+    : { type: "file", file: { filename: part.filename, file_data: `data:application/pdf;base64,${part.base64}` } };
+  return postChatCompletion(route, {
+    model: route.model,
+    stream: true,
+    stream_options: { include_usage: true },
+    reasoning_effort: "low",
+    max_tokens: 8000,
+    messages: [{ role: "user", content: [{ type: "text", text: prompt }, filePart] }],
+  }, signal);
 }
 
 async function readErrorCode(response: Response): Promise<string | null> {

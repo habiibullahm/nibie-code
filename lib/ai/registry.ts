@@ -150,6 +150,14 @@ export function providerFor(mode: ChatModel, env: Env = process.env): ProviderId
   try { return getAiConfig(env).routes[mode]?.provider ?? null; } catch { return null; }
 }
 
+// The one-shot reader for images and scanned PDFs: the Balanced OpenAI route with its own model override and low reasoning effort.
+export function resolveVisionRoute(env: Env = process.env): ModelRoute | null {
+  let balanced: ModelRoute | undefined;
+  try { balanced = getAiConfig(env).routes.Balanced; } catch { return null; }
+  if (!balanced) return null;
+  return { ...balanced, model: trimmed(env.OPENAI_MODEL_VISION) ?? balanced.model, reasoningEffort: "low" };
+}
+
 export function resolveRoute(model: ChatModel, config: AiConfig): ModelRoute {
   const route = config.routes[model];
   if (!route) throw new Error(`Unavailable model mode: ${model}`);

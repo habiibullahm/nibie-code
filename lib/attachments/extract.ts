@@ -36,7 +36,7 @@ export function normalizeText(value: string) {
   return value.replace(/^﻿/, "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
 }
 
-function bounded(value: string) {
+export function bounded(value: string) {
   let count = 0;
   let end = 0;
   for (const char of value) {
