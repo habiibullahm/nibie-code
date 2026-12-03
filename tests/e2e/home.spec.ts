@@ -3,9 +3,9 @@ import { expect, test } from "@playwright/test";
 test("the public landing page does not require authentication", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL((url) => url.pathname === "/");
-  await expect(page).toHaveTitle("Nibie — A personal AI workspace for thinking, writing, and code");
+  await expect(page).toHaveTitle("Nibie Chat — A personal AI workspace for thinking, writing, and code");
   await expect(page.getByRole("heading", { level: 1, name: "A personal AI workspace for thinking, writing, and code." })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Open Nibie" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Open Nibie Chat" })).toHaveCount(0);
   const tries = page.getByRole("link", { name: "Try the demo" });
   expect(await tries.count()).toBeGreaterThanOrEqual(3);
   for (const link of await tries.all()) await expect(link).toHaveAttribute("href", "/demo");
@@ -38,9 +38,9 @@ test("landing page has no horizontal overflow", async ({ page }) => {
 test("unauthenticated visitors to the workspace are sent to sign in", async ({ page }) => {
   await page.goto("/chat");
   await expect(page).toHaveURL((url) => url.pathname === "/login");
-  await expect(page).toHaveTitle("Nibie");
+  await expect(page).toHaveTitle("Nibie Chat");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Nibie" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Nibie Chat" })).toBeVisible();
   await expect(page.getByLabel("Email")).toBeVisible();
   await expect(page.getByLabel("Password")).toBeVisible();
 });
@@ -76,7 +76,7 @@ test("landing controls are reachable from the keyboard", async ({ page }) => {
   const skip = page.getByRole("link", { name: "Skip to content" });
   await expect(skip).toBeFocused();
   await page.keyboard.press("Tab");
-  const brand = page.getByRole("link", { name: "Nibie", exact: true });
+  const brand = page.getByRole("link", { name: "Nibie Chat", exact: true });
   await expect(brand).toBeFocused();
   const outline = await brand.evaluate((element) => getComputedStyle(element).outlineStyle);
   expect(outline).not.toBe("none");
@@ -125,7 +125,7 @@ test("mobile chat workspace uses a keyboard-accessible conversation drawer", asy
   await expect(menu.getByRole("button", { name: "Close menu" })).toBeFocused();
   await menu.getByRole("button", { name: "Settings", exact: true }).focus();
   await page.keyboard.press("Tab");
-  await expect(menu.getByRole("link", { name: "Nibie home" })).toBeFocused();
+  await expect(menu.getByRole("link", { name: "Nibie Chat home" })).toBeFocused();
   await menu.getByRole("button", { name: "Expand Nibie Development", exact: true }).click();
   await menu.getByRole("button", { name: "Learning the basics of astronomy", exact: true }).click();
   await expect(page.getByRole("button", { name: "Open conversation menu" })).toBeFocused();

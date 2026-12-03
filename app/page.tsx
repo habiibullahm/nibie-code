@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { LandingPage } from "@/components/landing-page";
+import { getProductName } from "@/lib/config/branding";
 import { absolutePublicUrl, publicShareImage } from "@/lib/config/public-metadata";
 import "./landing.css";
 
-const title = "Nibie — A personal AI workspace for thinking, writing, and code";
+const title = `${getProductName()} — A personal AI workspace for thinking, writing, and code`;
 const description = "Choose Fast, Balanced, or High per question, keep context in Rooms, and pick up any conversation where you left it.";
 
 // Absolute only when the public origin is known. A missing production origin must not become localhost.
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
     title,
     description,
     ...(canonical ? { url: canonical } : {}),
-    siteName: "Nibie",
+    siteName: getProductName(),
     type: "website",
     ...(image ? { images: [image] } : {}),
   },
@@ -38,7 +39,7 @@ export default function HomePage() {
     {canonical ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
       "@context": "https://schema.org",
       "@type": "WebSite",
-      name: "Nibie",
+      name: getProductName(),
       description,
       url: canonical,
     }) }} /> : null}

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { NextConfig } from "next";
 
 const securityHeaders = [
@@ -9,6 +11,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Inlined at build so the Worker needs no filesystem at request time (see lib/changelog-source.ts).
+  env: { CHANGELOG_MARKDOWN: readFileSync(join(process.cwd(), "CHANGELOG.md"), "utf8") },
   outputFileTracingIncludes: {
     "/changelog": ["./CHANGELOG.md"],
   },

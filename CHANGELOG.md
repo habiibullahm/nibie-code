@@ -2,7 +2,7 @@
 
 # Changelog
 
-What's new in Nibie.
+What's new in Nibie Chat.
 
 ## Unreleased
 
@@ -49,6 +49,8 @@ What's new in Nibie.
 - Workbench Ask Nibie shows a clear message when the feature is not ready on this environment yet, instead of a generic “couldn't improve that document” error.
 
 ### Changed
+
+- The product is now named Nibie Chat. The new name appears in the header, sidebar, page titles, docs, privacy, and changelog; Nibie is still the name of the assistant you talk to.
 
 - The landing page now leads with Try the demo, a product mock from the recorded demo, and three claims that match the product: Rooms, Fast / Balanced / High per message, and saved threads. Header, GitHub, and footer links stay on existing pages.
 

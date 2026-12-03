@@ -4,14 +4,14 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Brand } from "@/components/brand";
 import { SiteHeader } from "@/components/site-header";
-import { getWordmark } from "@/lib/config/branding";
+import { getProductName, getWordmark } from "@/lib/config/branding";
 import { absolutePublicUrl, publicShareImage } from "@/lib/config/public-metadata";
 import { loadChangelog } from "@/lib/changelog-source";
 import { chatPath } from "@/lib/routes";
 import "../landing.css";
 import "./changelog.css";
 
-const description = "Product updates, improvements, and fixes for Nibie.";
+const description = `Product updates, improvements, and fixes for ${getProductName()}.`;
 const name = getWordmark();
 const pageTitle = `${name} Changelog`;
 const canonical = absolutePublicUrl("/changelog");
@@ -106,9 +106,9 @@ export default function ChangelogPage() {
         <Link href="/docs">Docs</Link>
         <Link href="/privacy">Privacy</Link>
         <Link href="/changelog" aria-current="page">Changelog</Link>
-        <Link href={chatPath}>Open Nibie</Link>
+        <Link href={chatPath}>Open {getProductName()}</Link>
       </nav>
-      <p className="landing-footer-meta">© 2026 Nibie</p>
+      <p className="landing-footer-meta">© 2026 {getProductName()}</p>
     </footer>
   </div>;
 }
