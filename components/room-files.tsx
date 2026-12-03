@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
+import { downscaleImage, isReadableImage } from "@/lib/attachments/downscale";
 import { deleteRoomFileAction, listRoomFilesAction } from "@/app/actions/files";
 import type { RoomFileSummary } from "@/lib/files/types";
 
@@ -26,6 +27,7 @@ export function RoomFiles({ roomId, disabled, preview = false }: Props) {
   const [files, setFiles] = useState<RoomFileSummary[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "uploading">(preview ? "ready" : "loading");
   const [error, setError] = useState("");
+  const [readingImage, setReadingImage] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -40,9 +42,11 @@ export function RoomFiles({ roomId, disabled, preview = false }: Props) {
     return () => { active = false; };
   }, [preview, roomId]);
 
-  async function upload(file: File) {
+  async function upload(picked: File) {
     setStatus("uploading");
     setError("");
+    setReadingImage(isReadableImage(picked));
+    const file = await downscaleImage(picked);
     const body = new FormData();
     body.set("file", file);
     try {
@@ -79,14 +83,15 @@ export function RoomFiles({ roomId, disabled, preview = false }: Props) {
       <button type="button" className="privacy-button" disabled={locked} onClick={() => preview ? setError("This preview isn't connected.") : inputRef.current?.click()}>
         <Plus size={15} aria-hidden="true" /> Add file
       </button>
-      <input ref={inputRef} className="room-file-input" type="file" accept=".txt,.md,.csv,.json,.pdf,.docx,.ts,.tsx,.js,.jsx,.py,.java,.go,.rs,.sql,.html,.css,.yaml,.yml,.xml,text/plain,text/markdown,text/csv,application/json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" aria-label="Choose a text file" onChange={(event) => {
+      <input ref={inputRef} className="room-file-input" type="file" accept=".txt,.md,.csv,.json,.pdf,.docx,.ts,.tsx,.js,.jsx,.py,.java,.go,.rs,.sql,.html,.css,.yaml,.yml,.xml,.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp,text/plain,text/markdown,text/csv,application/json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" aria-label="Choose a file" onChange={(event) => {
         const file = event.target.files?.[0];
         event.target.value = "";
         if (file) void upload(file);
       }} />
     </div>
     <p>Choose files for full context in a thread. Nibie can also find relevant excerpts when you ask about this room.</p>
-    {status === "uploading" ? <p role="status">Uploading…</p> : null}
+    <p>Reading an image or scanned PDF uses 3 credits.</p>
+    {status === "uploading" ? <p role="status">{readingImage ? "Reading image…" : "Uploading…"}</p> : null}
     {files.length ? <ul>{files.map((file) => <li className="room-file" key={file.id}>
       <span className="room-file-copy"><strong title={file.original_name}>{file.original_name}</strong><small>{typeLabel(file.mime_type, file.read_by)} · {sizeLabel(file.size_bytes)}</small></span>
       <button type="button" className="privacy-button" disabled={locked} onClick={() => void remove(file)}>Delete</button>

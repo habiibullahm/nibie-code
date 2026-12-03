@@ -10,6 +10,7 @@ import { requestIdFrom } from "@/lib/observability/request-id";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const forbiddenFields = ["user_id", "userId", "storage_path", "storagePath", "extracted_text", "extractedText"];
 

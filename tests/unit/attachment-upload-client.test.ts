@@ -26,8 +26,10 @@ const { Upload } = vi.hoisted(() => {
 });
 
 vi.mock("tus-js-client", () => ({ Upload }));
+vi.mock("../../lib/attachments/downscale", () => ({ downscaleImage: vi.fn(async (file: File) => new File(["small"], "small.jpg", { type: file.type })) }));
 
-import { putFileViaSignedTus } from "../../lib/attachments/upload-client";
+import { downscaleImage } from "../../lib/attachments/downscale";
+import { prepareUploadFile, putFileViaSignedTus } from "../../lib/attachments/upload-client";
 import { ATTACHMENT_TUS_CHUNK_SIZE, CHAT_ATTACHMENT_STAGING_BUCKET } from "../../lib/attachments/limits";
 
 describe("putFileViaSignedTus", () => {
@@ -62,5 +64,20 @@ describe("putFileViaSignedTus", () => {
       contentType: "text/plain",
     }, controller.signal);
     expect(result).toEqual({ ok: false });
+  });
+});
+
+describe("prepareUploadFile", () => {
+  it("downscales images", async () => {
+    const out = await prepareUploadFile(new File(["x"], "a.png", { type: "image/png" }));
+    expect(downscaleImage).toHaveBeenCalled();
+    expect(out.name).toBe("small.jpg");
+  });
+
+  it("leaves PDFs alone", async () => {
+    vi.mocked(downscaleImage).mockClear();
+    const pdf = new File(["x"], "a.pdf", { type: "application/pdf" });
+    expect(await prepareUploadFile(pdf)).toBe(pdf);
+    expect(downscaleImage).not.toHaveBeenCalled();
   });
 });

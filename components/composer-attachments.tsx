@@ -5,7 +5,7 @@ import { FileText, RotateCcw, X } from "lucide-react";
 import { attachmentTypeLabel, ATTACHMENT_TYPES, formatBytes, MAX_ATTACHMENTS_PER_MESSAGE, MAX_ATTACHMENTS_TOTAL_BYTES } from "@/lib/attachments/limits";
 import { attachmentErrors, checkAttachmentFile } from "@/lib/attachments/rules";
 import type { AttachmentSummary } from "@/lib/attachments/types";
-import { putFileViaSignedTus, type TusUploadTicket } from "@/lib/attachments/upload-client";
+import { prepareUploadFile, putFileViaSignedTus, type TusUploadTicket } from "@/lib/attachments/upload-client";
 
 export type DraftAttachment = {
   key: string;
@@ -115,11 +115,16 @@ export function useDraftAttachments() {
     }
   }, [update]);
 
-  const add = useCallback((files: File[]) => {
-    if (!files.length) return;
+  // Downscale first, so the size limits apply to what is actually uploaded. Reads the latest items after the await.
+  const itemsRef = useRef(items);
+  useEffect(() => { itemsRef.current = items; }, [items]);
+
+  const add = useCallback(async (picked: File[]) => {
+    if (!picked.length) return;
     setNotice("");
+    const files = await Promise.all(picked.map(prepareUploadFile));
     const accepted: DraftAttachment[] = [];
-    const kept = items.filter((item) => item.status !== "error");
+    const kept = itemsRef.current.filter((item) => item.status !== "error");
     let count = kept.length;
     let total = kept.reduce((sum, item) => sum + item.sizeBytes, 0);
     let refused = "";
@@ -140,7 +145,7 @@ export function useDraftAttachments() {
     if (!accepted.length) return;
     setItems((current) => [...current, ...accepted]);
     for (const item of accepted) if (item.status === "uploading" && item.file) void upload(item.key, item.file);
-  }, [items, upload]);
+  }, [upload]);
 
   const remove = useCallback((key: string) => {
     setNotice("");
@@ -187,7 +192,7 @@ export function ComposerAttachments({ items, notice, disabled, onRemove, onRetry
         <FileText size={14} aria-hidden="true" />
         <span className="attachment-chip-text">
           <span className="attachment-chip-name" title={item.name}>{item.name}</span>
-          <span className="attachment-chip-meta">{item.status === "uploading" ? "Reading…" : item.status === "error" ? "Couldn't attach" : `${item.typeLabel} · ${formatBytes(item.sizeBytes)}${item.attachment?.truncated ? " · partly read" : ""}`}</span>
+          <span className="attachment-chip-meta">{item.status === "uploading" ? (item.typeLabel === "Image" ? "Reading image…" : "Reading…") : item.status === "error" ? "Couldn't attach" : `${item.typeLabel} · ${formatBytes(item.sizeBytes)}${item.attachment?.truncated ? " · partly read" : ""}`}</span>
         </span>
         {item.status === "error" && item.retryable ? <button type="button" className="attachment-chip-action" aria-label={`Retry ${item.name}`} title="Retry" disabled={disabled} onClick={() => onRetry(item.key)}><RotateCcw size={13} aria-hidden="true" /></button> : null}
         <button type="button" className="attachment-chip-action" aria-label={`Remove ${item.name}`} title="Remove" disabled={disabled} onClick={() => onRemove(item.key)}><X size={13} aria-hidden="true" /></button>
