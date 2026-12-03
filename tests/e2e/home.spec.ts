@@ -55,6 +55,8 @@ test("an authenticated session can still open the landing page", async ({ page }
   await page.goto("/");
   await expect(page).toHaveURL((url) => url.pathname === "/");
   await expect(page.getByRole("heading", { level: 1, name: "A personal AI workspace for thinking, writing, and code." })).toBeVisible();
+  await page.goto("/login");
+  await expect(page).toHaveURL((url) => url.pathname === "/chat", { timeout: 20_000 });
 });
 
 

@@ -10,6 +10,18 @@ describe("getProductName", () => {
     expect(getProductName({})).toBe("Nibie Chat");
     expect(getProductName({ NEXT_PUBLIC_APP_NAME: "  " })).toBe("Nibie Chat");
   });
+
+  it("reads process.env directly when no env override is passed", () => {
+    const previous = process.env.NEXT_PUBLIC_APP_NAME;
+    try {
+      process.env.NEXT_PUBLIC_APP_NAME = "Nibie";
+      expect(getProductName()).toBe("Nibie");
+      expect(getWordmark()).toBe("Nibie");
+    } finally {
+      if (previous === undefined) delete process.env.NEXT_PUBLIC_APP_NAME;
+      else process.env.NEXT_PUBLIC_APP_NAME = previous;
+    }
+  });
 });
 
 describe("brand slot", () => {
