@@ -229,11 +229,11 @@ test("unsupported files, images and failed uploads never send silently", async (
   const server = await workspace(page, { failFirstFinalize: true });
   const input = page.getByRole("textbox", { name: "Message Nibie" });
   await input.fill("Read this");
-  await attach(page, [{ name: "photo.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47]) }, { name: "tool.exe", mimeType: "application/octet-stream", buffer: Buffer.from("MZ") }]);
-  await expect(page.getByRole("alert").filter({ hasText: "photo.png: Images aren't supported yet." })).toBeVisible();
+  await attach(page, [{ name: "photo.gif", mimeType: "image/gif", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47]) }, { name: "tool.exe", mimeType: "application/octet-stream", buffer: Buffer.from("MZ") }]);
+  await expect(page.getByRole("alert").filter({ hasText: "photo.gif: That image type isn't supported. Attach a PNG, JPEG, or WebP image." })).toBeVisible();
   await expect(page.getByRole("alert").filter({ hasText: "tool.exe: That file type isn't supported." })).toBeVisible();
   await expect(page.getByRole("button", { name: "Send message" })).toBeDisabled();
-  await page.getByRole("button", { name: "Remove photo.png" }).click();
+  await page.getByRole("button", { name: "Remove photo.gif" }).click();
   await page.getByRole("button", { name: "Remove tool.exe" }).click();
   await expect(page.getByRole("button", { name: "Send message" })).toBeEnabled();
 

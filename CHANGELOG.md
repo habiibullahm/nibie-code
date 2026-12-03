@@ -104,7 +104,7 @@ What's new in Nibie Chat.
 
 ### Known issues
 
-- Attachments can't yet include images or scanned PDFs. Attachments uploaded before owner download shipped may not have a downloadable original.
+- Scanned PDFs can't be read yet; a PDF with no text layer is still refused. Attachments uploaded before owner download shipped may not have a downloadable original.
 
 ## Current development
 

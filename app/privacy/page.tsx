@@ -59,6 +59,7 @@ export default function PrivacyPage() {
 
       <h2>Conversations</h2>
       <p>Data & Privacy in Settings can download your conversations and messages as JSON. The file includes titles, messages, timestamps, and each conversation’s selected model.</p>
+      <p>Images and scanned PDFs you attach are sent once, when you upload them, to the AI provider so Nibie can read them.</p>
       <p>Deleting all conversations permanently deletes every conversation and message on your account. Your account and settings stay. This cannot be undone.</p>
       <p>Sign out everywhere ends your Nibie session on every device where you are signed in. It does not delete your account or your conversations.</p>
       <p>Account deletion is not available yet. Signing out and deleting conversations do not remove your Nibie account.</p>
