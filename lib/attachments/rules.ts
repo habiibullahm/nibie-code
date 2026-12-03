@@ -1,10 +1,11 @@
 import { ATTACHMENT_TYPES, IMAGE_EXTENSIONS, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_MESSAGE, MAX_ATTACHMENTS_TOTAL_BYTES, type AttachmentExtension } from "@/lib/attachments/limits";
+import { SCAN_TOO_LONG_ERROR } from "@/lib/files/visual-input";
 
 // Rules shared by the composer and the server. The server repeats every check and also inspects the bytes.
 
 export const attachmentErrors = {
   unsupported: "That file type isn't supported. Attach text, Markdown, CSV, JSON, code, or a PDF.",
-  image: "Images aren't supported yet. Attach text, code, or a PDF.",
+  image: "That image type isn't supported. Attach a PNG, JPEG, or WebP image.",
   tooLarge: "That file is larger than 10 MB.",
   empty: "That file is empty.",
   tooMany: `You can attach up to ${MAX_ATTACHMENTS_PER_MESSAGE} files.`,
@@ -13,11 +14,14 @@ export const attachmentErrors = {
   longName: "That file name is too long.",
   notText: "That file isn't readable text.",
   pdfNoText: "That PDF has no extractable text. Scanned PDFs aren't supported yet.",
+  scanTooLong: SCAN_TOO_LONG_ERROR,
   pdfUnreadable: "That PDF couldn't be read.",
   pdfLocked: "That PDF is password-protected.",
   unavailable: "An attachment is no longer available. Remove it and attach it again.",
   saveFailed: "We couldn't attach that file. Please try again.",
 } as const;
+
+const imageMimes: string[] = ["image/png", "image/jpeg", "image/webp"];
 
 export type AttachmentFailure = { error: string };
 
@@ -35,9 +39,13 @@ export function attachmentName(filename: string): { name: string; extension: Att
 
 // Checks that need only the name, declared type and size (the composer runs these before uploading).
 export function checkAttachmentFile(file: { name: string; size: number; type: string }): { name: string; extension: AttachmentExtension } | AttachmentFailure {
-  if (file.type.toLowerCase().startsWith("image/")) return { error: attachmentErrors.image };
+  const declared = file.type.toLowerCase();
+  const declaredImage = declared.startsWith("image/");
+  if (declaredImage && !imageMimes.includes(declared)) return { error: attachmentErrors.image };
   const named = attachmentName(file.name);
   if ("error" in named) return named;
+  // A declared image type must be the type the extension names.
+  if (declaredImage && ATTACHMENT_TYPES[named.extension].mime !== declared) return { error: attachmentErrors.image };
   if (file.size <= 0) return { error: attachmentErrors.empty };
   if (file.size > MAX_ATTACHMENT_BYTES) return { error: attachmentErrors.tooLarge };
   return named;

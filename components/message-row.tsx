@@ -57,7 +57,7 @@ function MessageEditor({ message, disabled, onCancel, onSave }: { message: Persi
 function MessageAttachments({ attachments }: { attachments: AttachmentSummary[] }) {
   return <ul className="message-attachments" aria-label="Attachments">
     {attachments.map((attachment) => {
-      const meta = `${attachment.name} · ${attachmentTypeLabel(attachment.mimeType)} · ${formatBytes(attachment.sizeBytes)}${attachment.truncated ? " · partly read" : ""}`;
+      const meta = `${attachment.name} · ${attachmentTypeLabel(attachment.mimeType, attachment.readBy)} · ${formatBytes(attachment.sizeBytes)}${attachment.truncated ? " · partly read" : ""}`;
       return <li key={attachment.id} className="message-attachment" title={meta}>
         <a
           className="message-attachment-download"

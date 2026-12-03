@@ -2,6 +2,7 @@ import "server-only";
 
 import { ATTACHMENT_TYPES, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_TEXT_CHARS, MAX_PDF_PAGES, type AttachmentMimeType } from "@/lib/attachments/limits";
 import { attachmentErrors, checkAttachmentFile, type AttachmentFailure } from "@/lib/attachments/rules";
+import { classifyPdfText, imageMimeFromBytes, scannedPdfReadingEnabled } from "@/lib/files/visual-input";
 
 export type ExtractedAttachment = {
   name: string;
@@ -12,6 +13,11 @@ export type ExtractedAttachment = {
   truncated: boolean;
   // Total pages in a PDF; null for text files.
   pageCount: number | null;
+};
+
+// A file that must be read by the vision reader: an image, or a PDF whose text layer is too thin.
+export type AttachmentNeedsReading = {
+  needsReading: { kind: "image" | "pdf"; mimeType: AttachmentMimeType; name: string; sizeBytes: number; pageCount: number | null };
 };
 
 // Leading bytes of common binary formats. A text file that starts like one of these is rejected.
@@ -75,16 +81,24 @@ async function pdfText(bytes: Uint8Array): Promise<{ text: string; pageCount: nu
 
 // The name, the declared type and the bytes must all agree with a supported text, code or PDF file.
 // Nothing in the file is executed, followed or unpacked: text is decoded, and PDF text is read page by page.
-export async function extractAttachment(input: { filename: string; mimeType: string; bytes: Uint8Array }): Promise<ExtractedAttachment | AttachmentFailure> {
+export async function extractAttachment(input: { filename: string; mimeType: string; bytes: Uint8Array }): Promise<ExtractedAttachment | AttachmentNeedsReading | AttachmentFailure> {
   const checked = checkAttachmentFile({ name: input.filename, size: input.bytes.byteLength, type: input.mimeType });
   if ("error" in checked) return checked;
   if (input.bytes.byteLength > MAX_ATTACHMENT_BYTES) return { error: attachmentErrors.tooLarge };
   const mimeType = ATTACHMENT_TYPES[checked.extension].mime;
+  if (mimeType.startsWith("image/")) {
+    // The bytes must prove the same image type the name and declared type claim.
+    if (imageMimeFromBytes(input.bytes) !== mimeType) return { error: attachmentErrors.image };
+    return { needsReading: { kind: "image", mimeType, name: checked.name, sizeBytes: input.bytes.byteLength, pageCount: null } };
+  }
   if (mimeType === "application/pdf") {
     if (!isPdf(input.bytes)) return { error: attachmentErrors.pdfUnreadable };
     const read = await pdfText(input.bytes);
     if ("error" in read) return read;
     const text = normalizeText(read.text);
+    const kind = classifyPdfText({ pageCount: read.pageCount, textChars: text.length, flagEnabled: scannedPdfReadingEnabled() });
+    if (kind === "scan-too-long") return { error: attachmentErrors.scanTooLong };
+    if (kind === "scanned") return { needsReading: { kind: "pdf", mimeType, name: checked.name, sizeBytes: input.bytes.byteLength, pageCount: read.pageCount } };
     if (!text) return { error: attachmentErrors.pdfNoText };
     const limited = bounded(text);
     return { name: checked.name, mimeType, sizeBytes: input.bytes.byteLength, text: limited.text, truncated: limited.truncated || read.pagesRead < read.pageCount, pageCount: read.pageCount };

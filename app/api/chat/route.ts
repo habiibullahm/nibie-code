@@ -188,7 +188,7 @@ async function respond(request: Request, requestId: string, requestStartedAt: nu
     supabase.from("messages").select("id,position,content").eq("id", parsedMessageId.data).eq("conversation_id", parsedId.data).eq("role", "user").eq("status", "complete").maybeSingle(),
     supabase.from("messages").select("id,role,content,status,position").eq("conversation_id", parsedId.data).eq("status", "complete").order("position", { ascending: false }).limit(34),
     loadOwnerPreferences(supabase),
-    supabase.from("message_attachments").select("message_id,original_name,mime_type,extracted_text,truncated,page_count,created_at").eq("conversation_id", parsedId.data).order("created_at", { ascending: false }).limit(60),
+    supabase.from("message_attachments").select("message_id,original_name,mime_type,extracted_text,truncated,page_count,read_by,created_at").eq("conversation_id", parsedId.data).order("created_at", { ascending: false }).limit(60),
     loadThreadSummary(supabase, parsedId.data, requestId),
   ]);
   if (preferenceState.error) logError("preferences.read.failed", { requestId, code: operationalCodes.preferenceReadFailed });

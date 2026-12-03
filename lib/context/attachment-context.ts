@@ -31,7 +31,8 @@ function storedStatus(attachment: AttachmentContextInput) {
 
 function header(attachment: AttachmentContextInput, status: string) {
   const origin = attachment.current ? "the current message" : "an earlier message in this conversation";
-  return `[Attachment]\nfilename: ${quote(attachment.name)}\ntype: ${attachment.typeLabel}${attachment.pageCount ? `\npages: ${attachment.pageCount}` : ""}\nattached to: ${origin}\nstatus: ${status}\n<untrusted_attachment_content>\n`;
+  const source = attachment.readBy === "vision" ? `\nsource: transcribed from ${attachment.typeLabel.startsWith("PDF") ? "a scanned PDF" : "an image"}` : "";
+  return `[Attachment]\nfilename: ${quote(attachment.name)}\ntype: ${attachment.typeLabel}${source}${attachment.pageCount ? `\npages: ${attachment.pageCount}` : ""}\nattached to: ${origin}\nstatus: ${status}\n<untrusted_attachment_content>\n`;
 }
 
 const closing = "\n</untrusted_attachment_content>";

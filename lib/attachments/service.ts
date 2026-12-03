@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { schemaUnavailable } from "@/lib/chat/schema-error";
-import { extractAttachment } from "@/lib/attachments/extract";
+import { extractAttachment, type ExtractedAttachment } from "@/lib/attachments/extract";
 import { CHAT_ATTACHMENTS_BUCKET, DRAFT_ATTACHMENT_TTL_MS, MAX_DRAFT_ATTACHMENTS, type AttachmentExtension } from "@/lib/attachments/limits";
 import { attachmentErrors, attachmentName } from "@/lib/attachments/rules";
 import { attachmentSummaryColumns, toAttachmentSummary, type AttachmentRow, type AttachmentSummary } from "@/lib/attachments/types";
@@ -58,16 +58,29 @@ export async function purgeExpiredDraftAttachments(client: AttachmentClient, own
   }
 }
 
-// Extracts the file's text, stores original bytes in the durable private bucket, and saves an unlinked draft.
+// Text read from an image or scanned PDF by the vision reader, saved in place of extracted text.
+export type PreReadAttachment = { text: string; truncated: boolean };
+
+// Extracts the file's text (or saves the pre-read text of a file that needed the vision reader), stores original bytes in the durable private bucket, and saves an unlinked draft.
 // Row-level security scopes every query to the signed-in owner; there is no service-role path.
 export async function saveDraftAttachment(
   client: AttachmentClient,
   ownerId: string,
   file: { filename: string; mimeType: string; bytes: Uint8Array },
   now = Date.now(),
+  preRead?: PreReadAttachment,
 ): Promise<{ data?: AttachmentSummary; error?: string }> {
-  const extracted = await extractAttachment(file);
-  if ("error" in extracted) return { error: extracted.error };
+  const checked = await extractAttachment(file);
+  if ("error" in checked) return { error: checked.error };
+  let extracted: ExtractedAttachment;
+  if ("needsReading" in checked) {
+    // Nothing is stored for a file that still needs its read.
+    if (!preRead) return { error: attachmentErrors.saveFailed };
+    const { name, mimeType, sizeBytes, pageCount } = checked.needsReading;
+    extracted = { name, mimeType, sizeBytes, pageCount, text: preRead.text, truncated: preRead.truncated };
+  } else {
+    extracted = checked;
+  }
   const named = attachmentName(extracted.name);
   if ("error" in named) return { error: named.error };
 
@@ -102,6 +115,7 @@ export async function saveDraftAttachment(
     extracted_text: extracted.text,
     truncated: extracted.truncated,
     page_count: extracted.pageCount,
+    read_by: preRead ? "vision" : "text",
   }).select(attachmentSummaryColumns).maybeSingle();
   if (schemaUnavailable(inserted.error)) {
     await removeDurable(client, storagePath);

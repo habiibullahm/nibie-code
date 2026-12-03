@@ -6,6 +6,8 @@ export type AttachmentSummary = {
   sizeBytes: number;
   truncated: boolean;
   pageCount: number | null;
+  // How the saved text was produced: parsed from the file, or transcribed by the vision reader.
+  readBy: "text" | "vision";
 };
 
 export type AttachmentRow = {
@@ -15,9 +17,10 @@ export type AttachmentRow = {
   size_bytes: number;
   truncated: boolean;
   page_count: number | null;
+  read_by?: string | null;
 };
 
-export const attachmentSummaryColumns = "id,original_name,mime_type,size_bytes,truncated,page_count";
+export const attachmentSummaryColumns = "id,original_name,mime_type,size_bytes,truncated,page_count,read_by";
 
 export function toAttachmentSummary(row: AttachmentRow): AttachmentSummary {
   return {
@@ -27,5 +30,6 @@ export function toAttachmentSummary(row: AttachmentRow): AttachmentSummary {
     sizeBytes: Number(row.size_bytes),
     truncated: Boolean(row.truncated),
     pageCount: row.page_count === null || row.page_count === undefined ? null : Number(row.page_count),
+    readBy: row.read_by === "vision" ? "vision" : "text",
   };
 }

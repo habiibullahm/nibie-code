@@ -97,7 +97,7 @@ export function useDraftAttachments() {
           file: undefined,
           uploadId: undefined,
           name: finalizePayload.attachment.name,
-          typeLabel: attachmentTypeLabel(finalizePayload.attachment.mimeType),
+          typeLabel: attachmentTypeLabel(finalizePayload.attachment.mimeType, finalizePayload.attachment.readBy),
         });
       } else {
         update(key, {
@@ -169,7 +169,7 @@ export function useDraftAttachments() {
   const restore = useCallback((attachments: AttachmentSummary[]) => {
     if (!attachments.length) return;
     setItems((current) => current.length ? current : attachments.map((attachment) => ({
-      key: attachment.id, name: attachment.name, sizeBytes: attachment.sizeBytes, typeLabel: attachmentTypeLabel(attachment.mimeType), status: "ready" as const, retryable: false, attachment,
+      key: attachment.id, name: attachment.name, sizeBytes: attachment.sizeBytes, typeLabel: attachmentTypeLabel(attachment.mimeType, attachment.readBy), status: "ready" as const, retryable: false, attachment,
     })));
   }, []);
 
