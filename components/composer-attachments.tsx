@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FileText, RotateCcw, X } from "lucide-react";
+import { ReadingButton } from "@/components/reading-dialog";
 import { attachmentTypeLabel, formatBytes } from "@/lib/attachments/limits";
 import { createAddGuard, planAttachmentAdd } from "@/lib/attachments/draft-add";
 import type { AttachmentSummary } from "@/lib/attachments/types";
@@ -189,6 +190,7 @@ export function ComposerAttachments({ items, notice, disabled, onRemove, onRetry
           <span className="attachment-chip-name" title={item.name}>{item.name}</span>
           <span className="attachment-chip-meta">{item.status === "uploading" ? (item.typeLabel === "Image" ? "Reading image…" : "Reading…") : item.status === "error" ? "Couldn't attach" : `${item.typeLabel} · ${formatBytes(item.sizeBytes)}${item.attachment?.truncated ? " · partly read" : ""}`}</span>
         </span>
+        {item.status === "ready" && item.attachment?.readBy === "vision" ? <ReadingButton url={`/api/chat/attachments/${item.attachment.id}/reading`} /> : null}
         {item.status === "error" && item.retryable ? <button type="button" className="attachment-chip-action" aria-label={`Retry ${item.name}`} title="Retry" disabled={disabled} onClick={() => onRetry(item.key)}><RotateCcw size={13} aria-hidden="true" /></button> : null}
         <button type="button" className="attachment-chip-action" aria-label={`Remove ${item.name}`} title="Remove" disabled={disabled} onClick={() => onRemove(item.key)}><X size={13} aria-hidden="true" /></button>
       </li>)}

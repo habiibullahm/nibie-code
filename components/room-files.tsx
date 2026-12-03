@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
+import { ReadingButton } from "@/components/reading-dialog";
 import { downscaleImage, isReadableImage } from "@/lib/attachments/downscale";
 import { deleteRoomFileAction, listRoomFilesAction } from "@/app/actions/files";
 import type { RoomFileSummary } from "@/lib/files/types";
@@ -94,6 +95,7 @@ export function RoomFiles({ roomId, disabled, preview = false }: Props) {
     {status === "uploading" ? <p role="status">{readingImage ? "Reading image…" : "Uploading…"}</p> : null}
     {files.length ? <ul>{files.map((file) => <li className="room-file" key={file.id}>
       <span className="room-file-copy"><strong title={file.original_name}>{file.original_name}</strong><small>{typeLabel(file.mime_type, file.read_by)} · {sizeLabel(file.size_bytes)}</small></span>
+      {file.read_by === "vision" ? <ReadingButton url={`/api/rooms/${roomId}/files/${file.id}/reading`} /> : null}
       <button type="button" className="privacy-button" disabled={locked} onClick={() => void remove(file)}>Delete</button>
     </li>)}</ul> : status === "loading" ? <p role="status">Loading files…</p> : status === "uploading" ? null : <p>No files in this room yet.</p>}
     {error ? <p className="privacy-error" role="status">{error}</p> : null}

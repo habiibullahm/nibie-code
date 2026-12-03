@@ -3,8 +3,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 
 const metered = vi.hoisted(() => ({ read: vi.fn() }));
+const server = vi.hoisted(() => ({ createClient: vi.fn() }));
+vi.mock("@/lib/supabase/server", () => ({ createSupabaseServerClient: server.createClient }));
 // The paid read is exercised in metered-read.test.ts; here it only reports the injected reader's outcome.
 vi.mock("../../lib/files/metered-read", () => ({ meteredVisualRead: metered.read }));
+import { GET as readingRoomFile } from "../../app/api/rooms/[roomId]/files/[fileId]/reading/route";
 import { buildContext } from "../../lib/context/build-context";
 import { CONTEXT_POLICY_TEXT } from "../../lib/context/context-policy";
 import type { BuildContextInput } from "../../lib/context/context-types";
@@ -447,5 +450,40 @@ describe("file context", () => {
     const plan = buildContext(input({ files: [{ name: "design.md", text: "matching passage", excerpt: true }] }));
     expect(plan.blocks.find((block) => block.id === "file")?.text).toContain("relevant excerpt");
     expect(plan.blocks.find((block) => block.id === "file")?.text).toContain('filename: "design.md"');
+  });
+});
+
+describe("GET /api/rooms/[roomId]/files/[fileId]/reading", () => {
+  function client(row: unknown, calls: unknown[][] = [], signedIn = true) {
+    const builder: Record<string, unknown> = {};
+    for (const method of ["select", "eq"]) builder[method] = (...args: unknown[]) => { calls.push([method, ...args]); return builder; };
+    builder.maybeSingle = async () => ({ data: row, error: null });
+    return { auth: { getClaims: async () => signedIn ? ({ data: { claims: { sub: owner } }, error: null }) : ({ data: null, error: new Error("none") }) }, from: () => builder };
+  }
+  const call = (roomId = room, fileId = file) => readingRoomFile(new Request(`http://localhost/api/rooms/${roomId}/files/${fileId}/reading`), { params: Promise.resolve({ roomId, fileId }) });
+
+  it("returns the stored transcription uncached, scoped by room and file and by vision", async () => {
+    const calls: unknown[][] = [];
+    server.createClient.mockResolvedValue(client({ extracted_text: "Receipt total 12.50", extracted_truncated: false }, calls));
+    const response = await call();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ text: "Receipt total 12.50", truncated: false });
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(calls).toEqual(expect.arrayContaining([["eq", "read_by", "vision"], ["eq", "room_id", room], ["eq", "id", file]]));
+  });
+
+  it("answers 404 for a text file, another owner's file, or a file in a different room", async () => {
+    server.createClient.mockResolvedValue(client(null));
+    const response = await call(other);
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "That file is no longer available." });
+  });
+
+  it("requires a session and valid ids", async () => {
+    server.createClient.mockResolvedValue(client(null, [], false));
+    expect((await call()).status).toBe(401);
+    server.createClient.mockResolvedValue(client(null));
+    expect((await call("bad", file)).status).toBe(400);
+    expect((await call(room, "bad")).status).toBe(400);
   });
 });

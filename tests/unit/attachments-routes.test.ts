@@ -12,6 +12,7 @@ import { POST as uploadInit } from "../../app/api/chat/attachments/upload-init/r
 import { POST as finalizeUpload } from "../../app/api/chat/attachments/finalize/route";
 import { DELETE } from "../../app/api/chat/attachments/[attachmentId]/route";
 import { GET as downloadAttachment } from "../../app/api/chat/attachments/[attachmentId]/download/route";
+import { GET as readingAttachment } from "../../app/api/chat/attachments/[attachmentId]/reading/route";
 import { addUserMessageAction, startConversationAction } from "../../app/actions/chat";
 import { CHAT_ATTACHMENTS_BUCKET, MAX_ATTACHMENT_BYTES } from "../../lib/attachments/limits";
 import { tooManyDrafts } from "../../lib/attachments/service";
@@ -476,6 +477,38 @@ describe("GET /api/chat/attachments/[attachmentId]/download", () => {
       expect(await response.json()).toEqual({ error: attachmentErrors.unavailable });
       expect(client._storage.createSignedUrl).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe("GET /api/chat/attachments/[attachmentId]/reading", () => {
+  beforeEach(() => { createClient.mockReset(); });
+  const call = (id = attachmentId) => readingAttachment(new Request(`http://localhost/api/chat/attachments/${id}/reading`), { params: Promise.resolve({ attachmentId: id }) });
+
+  it("returns the stored transcription to the owner, uncached, selecting only vision rows", async () => {
+    const calls: unknown[][] = [];
+    createClient.mockResolvedValue(sessionClient({ calls, fromResults: { message_attachments: [{ data: { extracted_text: "Board: ship Friday", truncated: true }, error: null }] } }));
+    const response = await call();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ text: "Board: ship Friday", truncated: true });
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(calls).toContainEqual(["eq", "read_by", "vision"]);
+    expect(calls).toContainEqual(["eq", "id", attachmentId]);
+  });
+
+  it("answers 404 unavailable for a text-read, missing, or other owner's attachment", async () => {
+    createClient.mockResolvedValue(sessionClient({ fromResults: { message_attachments: [{ data: null, error: null }] } }));
+    const response = await call();
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: attachmentErrors.unavailable });
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("requires a session and a valid id", async () => {
+    createClient.mockResolvedValue({ auth: { getClaims: async () => ({ data: null, error: new Error("none") }) }, from: vi.fn() });
+    expect((await call()).status).toBe(401);
+    createClient.mockResolvedValue(sessionClient());
+    expect((await call("not-a-uuid")).status).toBe(400);
   });
 });
 
