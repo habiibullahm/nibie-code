@@ -367,6 +367,16 @@ describe("Supabase row-level security", () => {
     expect(usage).toEqual({ credits_used: 0, fast_requests: 0 });
   });
 
+  it("accepts a file_read_runs id only while its status is reading", async () => {
+    const owner = await createUsageUser();
+    const runId = randomUUID();
+    await asUser(owner, (tx) => tx`insert into public.file_read_runs (id, user_id, source_key) values (${runId}, ${owner}, 'upload:rls')`);
+    const [reserved] = await reserveUsage(owner, runId, "Balanced");
+    expect(reserved).toMatchObject({ accepted: true, credits_charged: 3 });
+    await asUser(owner, (tx) => tx`update public.file_read_runs set status = 'complete' where id = ${runId}`);
+    await expect(reserveUsage(owner, runId, "Balanced")).rejects.toMatchObject({ code: "PT404", message: "Generation unavailable." });
+  });
+
   it("refuses to refund a reservation after provider execution starts", async () => {
     const owner = await createUsageUser();
     const generation = await createGeneration(owner);
