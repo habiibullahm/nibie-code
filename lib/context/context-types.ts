@@ -41,6 +41,9 @@ export type FileContextInput = {
   text: string;
   truncated?: boolean;
   excerpt?: boolean;
+  // "vision": the text is a transcription of an image or scanned PDF. Needs mimeType to say which.
+  readBy?: "text" | "vision";
+  mimeType?: string;
 };
 
 // Text of a file the user attached to one of their messages in this conversation, already authorized for this owner

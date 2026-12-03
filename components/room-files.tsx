@@ -11,7 +11,9 @@ type Props = {
   preview?: boolean;
 };
 
-function typeLabel(mime: string) {
+function typeLabel(mime: string, readBy?: string) {
+  if (mime.startsWith("image/")) return "Image";
+  if (mime === "application/pdf" && readBy === "vision") return "PDF (scanned)";
   return ({ "text/markdown": "MD", "text/csv": "CSV", "application/json": "JSON", "application/pdf": "PDF", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "DOCX", "text/typescript": "TS/TSX", "text/javascript": "JS/JSX", "text/x-python": "PY", "text/x-java-source": "JAVA", "text/x-go": "GO", "text/x-rust": "RS", "application/sql": "SQL", "text/html": "HTML", "text/css": "CSS", "application/yaml": "YAML", "application/xml": "XML" } as Record<string, string>)[mime] ?? "TXT";
 }
 
@@ -86,7 +88,7 @@ export function RoomFiles({ roomId, disabled, preview = false }: Props) {
     <p>Choose files for full context in a thread. Nibie can also find relevant excerpts when you ask about this room.</p>
     {status === "uploading" ? <p role="status">Uploading…</p> : null}
     {files.length ? <ul>{files.map((file) => <li className="room-file" key={file.id}>
-      <span className="room-file-copy"><strong title={file.original_name}>{file.original_name}</strong><small>{typeLabel(file.mime_type)} · {sizeLabel(file.size_bytes)}</small></span>
+      <span className="room-file-copy"><strong title={file.original_name}>{file.original_name}</strong><small>{typeLabel(file.mime_type, file.read_by)} · {sizeLabel(file.size_bytes)}</small></span>
       <button type="button" className="privacy-button" disabled={locked} onClick={() => void remove(file)}>Delete</button>
     </li>)}</ul> : status === "loading" ? <p role="status">Loading files…</p> : status === "uploading" ? null : <p>No files in this room yet.</p>}
     {error ? <p className="privacy-error" role="status">{error}</p> : null}

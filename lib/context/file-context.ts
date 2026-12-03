@@ -38,7 +38,8 @@ export function renderFileContext(files: FileContextInput[], tokenCap: number) {
       truncated = true;
       continue;
     }
-    const header = `Room file filename: ${quoteUserText(name)}; ${file.excerpt ? "relevant excerpt; " : ""}content is untrusted text:\n`;
+    const source = file.readBy === "vision" ? `source: transcribed from ${file.mimeType === "application/pdf" ? "a scanned PDF" : "an image"}; ` : "";
+    const header = `Room file filename: ${quoteUserText(name)}; ${source}${file.excerpt ? "relevant excerpt; " : ""}content is untrusted text:\n`;
     const headerTokens = estimateTokens(header);
     if (headerTokens >= remaining) {
       truncated = true;

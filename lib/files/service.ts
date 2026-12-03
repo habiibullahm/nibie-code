@@ -1,9 +1,11 @@
-import { randomUUID } from "node:crypto";
-import { buildRoomFilePath, fileDeletionOutcome, inspectRoomFile, type StorageDeleteResult } from "@/lib/files/inspect";
+import { createHash, randomUUID } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { buildRoomFilePath, fileDeletionOutcome, inspectRoomFile, type InspectedRoomFile, type StorageDeleteResult } from "@/lib/files/inspect";
 import { MAX_ROOM_FILES, ROOM_FILES_BUCKET } from "@/lib/files/limits";
 import type { RoomFileSummary } from "@/lib/files/types";
 import { embedFileTexts, embeddingKeyConfigured, UPLOAD_EMBEDDING_TIMEOUT_MS } from "@/lib/files/embeddings";
 import { chunkRoomFileText } from "@/lib/files/chunks";
+import { meteredVisualRead } from "@/lib/files/metered-read";
 
 type QueryError = { message?: string; code?: string } | null;
 type RpcResult = { data: unknown; error: QueryError };
@@ -32,6 +34,9 @@ export type RoomFileClient = {
   rpc?: (name: string, args: Record<string, unknown>) => PromiseLike<RpcResult>;
 };
 
+// What a Room file upload needs to read an image or scanned PDF: the cookie-bound client that is charged, and the request's identity.
+export type RoomFileReadOptions = { supabase: SupabaseClient; requestId: string; signal: AbortSignal; reader?: Parameters<typeof meteredVisualRead>[0]["reader"] };
+
 const unavailable = "That room is no longer available.";
 const saveFailed = "We couldn't save that file. Please try again.";
 const listFailed = "Files couldn't be loaded. Please try again.";
@@ -48,7 +53,7 @@ export async function listRoomFiles(client: RoomFileClient, roomId: string): Pro
   const { data: room, error: roomError } = await client.from("rooms").select("id").eq("id", roomId).maybeSingle();
   if (roomError) return { error: listFailed };
   if (!room) return { error: unavailable };
-  const listed = await client.from("room_files").select("id,original_name,mime_type,size_bytes,created_at").eq("room_id", roomId).order("created_at", { ascending: true });
+  const listed = await client.from("room_files").select("id,original_name,mime_type,size_bytes,created_at,read_by").eq("room_id", roomId).order("created_at", { ascending: true });
   const { data, error } = await Promise.resolve(listed).then((value) => value as { data: RoomFileSummary[] | null; error: QueryError });
   if (error || !data) return { error: listFailed };
   return {
@@ -58,13 +63,14 @@ export async function listRoomFiles(client: RoomFileClient, roomId: string): Pro
       mime_type: row.mime_type,
       size_bytes: row.size_bytes,
       created_at: row.created_at,
+      read_by: row.read_by === "vision" ? "vision" : "text",
     })),
   };
 }
 
-export async function saveRoomFile(client: RoomFileClient, ownerId: string, roomId: string, file: { filename: string; mimeType: string; bytes: Uint8Array }) {
-  const inspected = await inspectRoomFile(file);
-  if ("error" in inspected) return { error: inspected.error };
+export async function saveRoomFile(client: RoomFileClient, ownerId: string, roomId: string, file: { filename: string; mimeType: string; bytes: Uint8Array }, reading?: RoomFileReadOptions): Promise<{ data?: RoomFileSummary; error?: string; status?: number }> {
+  const checked = await inspectRoomFile(file);
+  if ("error" in checked) return { error: checked.error };
   const { data: room, error: roomError } = await client.from("rooms").select("id").eq("id", roomId).maybeSingle();
   if (roomError) return { error: saveFailed };
   if (!room) return { error: unavailable };
@@ -74,8 +80,30 @@ export async function saveRoomFile(client: RoomFileClient, ownerId: string, room
   if ((countResult.count ?? 0) >= MAX_ROOM_FILES) return { error: "This room already has 20 files." };
 
   const fileId = randomUUID();
-  const stored = buildRoomFilePath(ownerId, roomId, fileId, inspected.extension);
+  const stored = buildRoomFilePath(ownerId, roomId, fileId, "needsReading" in checked ? checked.needsReading.extension : checked.extension);
   if ("error" in stored) return { error: saveFailed };
+
+  let inspected: InspectedRoomFile & { readBy: "text" | "vision" };
+  if ("needsReading" in checked) {
+    if (!reading) return { error: "Reading images isn't available right now.", status: 503 };
+    // Every cheap check above ran first, so a paid read is only started for a file that can be saved.
+    const sourceKey = `room:${roomId}:${createHash("sha256").update(file.bytes).digest("hex")}`;
+    const read = await meteredVisualRead({
+      supabase: reading.supabase,
+      userId: ownerId,
+      requestId: reading.requestId,
+      sourceKey,
+      file: { kind: checked.needsReading.kind, mimeType: checked.needsReading.mimeType, filename: checked.needsReading.displayName, bytes: file.bytes },
+      signal: reading.signal,
+      reader: reading.reader,
+    });
+    if (!read.ok) return { error: read.error, status: read.status };
+    const { displayName, extension, mimeType, sizeBytes } = checked.needsReading;
+    // shortcut: a storage or insert failure after a good read is retried with a second read and charge, add reuse of the complete run if it shows up.
+    inspected = { displayName, extension, mimeType, sizeBytes, text: read.text, truncated: read.truncated, readBy: "vision" };
+  } else {
+    inspected = { ...checked, readBy: "text" };
+  }
   const uploaded = await client.storage.from(ROOM_FILES_BUCKET).upload(stored.path, file.bytes, { contentType: inspected.mimeType, upsert: false });
   if (uploaded.error) return { error: saveFailed };
 
@@ -89,7 +117,8 @@ export async function saveRoomFile(client: RoomFileClient, ownerId: string, room
     storage_path: stored.path,
     extracted_text: inspected.text,
     extracted_truncated: inspected.truncated,
-  }).select("id,original_name,mime_type,size_bytes,created_at").maybeSingle();
+    read_by: inspected.readBy,
+  }).select("id,original_name,mime_type,size_bytes,created_at,read_by").maybeSingle();
   if (inserted.error || !inserted.data) {
     await client.storage.from(ROOM_FILES_BUCKET).remove([stored.path]);
     return { error: saveFailed };
@@ -128,6 +157,7 @@ export async function saveRoomFile(client: RoomFileClient, ownerId: string, room
       mime_type: String(row.mime_type),
       size_bytes: Number(row.size_bytes),
       created_at: String(row.created_at),
+      read_by: row.read_by === "vision" ? "vision" : "text",
     },
   };
 }

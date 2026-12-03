@@ -230,13 +230,13 @@ async function respond(request: Request, requestId: string, requestStartedAt: nu
   let files: FileContextInput[] | undefined;
   if (selectedFiles.ids.length) {
     if (!conversation.room_id) return NextResponse.json({ error: "Choose a file from this thread's room." }, { status: 400 });
-    const { data: fileRows, error: fileError } = await supabase.from("room_files").select("id,original_name,extracted_text,extracted_truncated").eq("room_id", conversation.room_id).in("id", selectedFiles.ids);
+    const { data: fileRows, error: fileError } = await supabase.from("room_files").select("id,original_name,mime_type,read_by,extracted_text,extracted_truncated").eq("room_id", conversation.room_id).in("id", selectedFiles.ids);
     if (fileError) return NextResponse.json({ error: safeError }, { status: 503 });
     const byId = new Map((fileRows ?? []).map((row) => [row.id, row]));
     if (selectedFiles.ids.some((id) => !byId.has(id))) return NextResponse.json({ error: "That file isn't available in this room." }, { status: 400 });
     files = selectedFiles.ids.map((id) => {
       const row = byId.get(id)!;
-      return { id: row.id, name: row.original_name, text: row.extracted_text, truncated: row.extracted_truncated };
+      return { id: row.id, name: row.original_name, text: row.extracted_text, truncated: row.extracted_truncated, readBy: row.read_by, mimeType: row.mime_type };
     });
   }
   if (conversation.room_id && !historyIntent) {
@@ -249,7 +249,12 @@ async function respond(request: Request, requestId: string, requestStartedAt: nu
       () => logWarn("room_file.search.failed", { requestId, stage: "room_file_search" }),
       () => logWarn("room_file.search.failed", { requestId, stage: "room_file_search_semantic" }),
     );
-    if (matches.length) files = prioritizeRoomFileMatches(files ?? [], matches);
+    if (matches.length) {
+      // The search functions return chunks only, so look up which matched files were transcribed from an image or scan.
+      const { data: readRows } = await supabase.from("room_files").select("id,mime_type,read_by").eq("room_id", conversation.room_id).in("id", [...new Set(matches.map((match) => match.file_id))]);
+      const reads = new Map((readRows ?? []).map((row) => [row.id, row]));
+      files = prioritizeRoomFileMatches(files ?? [], matches.map((match) => ({ ...match, mime_type: reads.get(match.file_id)?.mime_type, read_by: reads.get(match.file_id)?.read_by })));
+    }
   }
   const mode = routingKind === "system_mode"
     ? normalizeSavedMode(conversation.system_mode_snapshot)
