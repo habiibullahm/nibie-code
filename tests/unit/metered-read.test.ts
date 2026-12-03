@@ -107,8 +107,8 @@ describe("meteredVisualRead", () => {
 
   it("refunds credits but finalizes spend when the provider was called and failed", async () => {
     const client = fakeClient();
-    const result = await run(client, async () => ({ ok: false, error: "Nibie couldn't read that file. Please try again.", usage: null, providerCalled: true }));
-    expect(result).toEqual({ ok: false, error: "Nibie couldn't read that file. Please try again.", status: 422 });
+    const result = await run(client, async () => ({ ok: false, error: "Nibie couldn't read that file. Please try again.", kind: "provider", usage: null, providerCalled: true }));
+    expect(result).toEqual({ ok: false, error: "Nibie couldn't read that file. Please try again.", status: 502 });
     expect(order).toEqual(["insert run", "reserve_weekly_ai_usage", "reader", "release_weekly_ai_usage", "spend finalize", "update run failed"]);
     expect(spend.release).not.toHaveBeenCalled();
     // null usage on a provider call is estimated, never dropped.
@@ -118,19 +118,19 @@ describe("meteredVisualRead", () => {
 
   it("releases credits and spend when the provider was never called", async () => {
     const client = fakeClient();
-    const result = await run(client, async () => ({ ok: false, error: "Reading images isn't available right now.", usage: null, providerCalled: false }));
+    const result = await run(client, async () => ({ ok: false, error: "Reading images isn't available right now.", kind: "not_configured", usage: null, providerCalled: false }));
     expect(result).toEqual({ ok: false, error: "Reading images isn't available right now.", status: 503 });
     expect(order).toEqual(["insert run", "reserve_weekly_ai_usage", "reader", "release_weekly_ai_usage", "spend release", "update run failed"]);
     expect(spend.finalize).not.toHaveBeenCalled();
   });
 
-  it("maps the timeout copy to 504", async () => {
-    const result = await run(fakeClient(), async () => ({ ok: false, error: "Reading that file took too long. Please try again.", usage: null, providerCalled: true }));
-    expect(result).toMatchObject({ ok: false, status: 504 });
+  it.each([["timeout", 504], ["not_configured", 503], ["provider", 502], ["blank", 422]] as const)("maps a %s failure to %i, whatever its copy", async (kind, status) => {
+    const result = await run(fakeClient(), async () => ({ ok: false, error: "any copy", kind, usage: null, providerCalled: true }));
+    expect(result).toMatchObject({ ok: false, error: "any copy", status });
   });
 
   it("never starts usage when the reader fails", async () => {
-    await run(fakeClient(), async () => ({ ok: false, error: "x", usage: null, providerCalled: true }));
+    await run(fakeClient(), async () => ({ ok: false, error: "x", kind: "provider", usage: null, providerCalled: true }));
     expect(order).not.toContain("start_weekly_ai_usage");
   });
 
@@ -168,7 +168,7 @@ describe("meteredVisualRead", () => {
 
   it("still releases credits when the reader throws", async () => {
     const result = await run(fakeClient(), async () => { throw new Error("boom"); });
-    expect(result).toMatchObject({ ok: false, status: 422 });
+    expect(result).toMatchObject({ ok: false, status: 502 });
     expect(order).toContain("release_weekly_ai_usage");
     expect(order).not.toContain("start_weekly_ai_usage");
     expect(spend.finalize).toHaveBeenCalledTimes(1);
@@ -177,7 +177,7 @@ describe("meteredVisualRead", () => {
   it("treats a failed start as a failure: credits released, spend finalized", async () => {
     const client = fakeClient({ start: { data: false, error: null } });
     const result = await run(client, async () => okRead);
-    expect(result).toMatchObject({ ok: false, status: 422 });
+    expect(result).toMatchObject({ ok: false, status: 502 });
     expect(order).toContain("release_weekly_ai_usage");
     expect(client.rows[0].status).toBe("failed");
   });

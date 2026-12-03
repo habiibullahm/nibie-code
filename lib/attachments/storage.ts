@@ -282,7 +282,7 @@ export async function finalizeAttachmentUpload(
   if ("error" in checked) return rejected(checked.error);
   if (!("needsReading" in checked)) {
     await dropStaging();
-    return saveDraftAttachment(client, ownerId, file, now);
+    return saveDraftAttachment(client, ownerId, file, now, undefined, checked);
   }
 
   if (!options.read) return { error: "Reading images isn't available right now.", status: 503 };

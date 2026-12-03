@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { operationalCodes } from "@/lib/observability/codes";
 import { logError } from "@/lib/observability/logger";
-import { readVisualFile, VISION_READ_PROMPT, type VisualReadResult } from "@/lib/files/visual-reader";
+import { readVisualFile, VISION_READ_PROMPT, type VisualReadFailureKind, type VisualReadResult } from "@/lib/files/visual-reader";
 import {
   finalizeGenerationSpend,
   releaseGenerationSpend,
@@ -17,8 +17,6 @@ import { estimateUsageFromText, withCostEstimate } from "@/lib/usage/provider-us
 const mode = "Balanced" as const;
 const STALE_READ_MS = 120_000;
 const genericError = "Nibie couldn't read that file. Please try again.";
-const timeoutError = "Reading that file took too long. Please try again.";
-const notConfiguredError = "Reading images isn't available right now.";
 // shortcut: bytes cap keeps the no-usage estimate near a real image/page token count, tune if providers bill otherwise.
 const ESTIMATE_BYTES_CAP = 64_000;
 
@@ -26,11 +24,7 @@ export type MeteredReadResult =
   | { ok: true; text: string; truncated: boolean }
   | { ok: false; error: string; status: number };
 
-function statusFor(error: string) {
-  if (error === timeoutError) return 504;
-  if (error === notConfiguredError) return 503;
-  return 422;
-}
+const statusByKind: Record<VisualReadFailureKind, number> = { timeout: 504, not_configured: 503, provider: 502, blank: 422 };
 
 /** One Balanced chat reservation per read: charged only when the read succeeds, otherwise refunded. */
 export async function meteredVisualRead(input: {
@@ -84,13 +78,13 @@ export async function meteredVisualRead(input: {
     return { ok: false, error: gate.error, status: gate.status };
   }
 
-  let result: VisualReadResult = { ok: false, error: genericError, usage: null, providerCalled: true };
+  let result: VisualReadResult = { ok: false, error: genericError, kind: "provider", usage: null, providerCalled: true };
   let started = false;
   try {
     result = await reader({ ...file, signal });
     if (result.ok) {
       started = await startWeeklyUsage({ supabase, generationId: runId, requestId, logicalMode: mode });
-      if (!started) result = { ok: false, error: genericError, usage: result.usage, providerCalled: true };
+      if (!started) result = { ok: false, error: genericError, kind: "provider", usage: result.usage, providerCalled: true };
     }
   } catch {
     // A throw may have happened after the provider was reached: keep providerCalled true so spend is finalized, not released.
@@ -120,5 +114,5 @@ export async function meteredVisualRead(input: {
     return { ok: true, text: result.text, truncated: result.truncated };
   }
   await finishRun("failed");
-  return { ok: false, error: result.error, status: statusFor(result.error) };
+  return { ok: false, error: result.error, status: statusByKind[result.kind] };
 }

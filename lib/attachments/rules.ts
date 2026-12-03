@@ -4,7 +4,7 @@ import { SCAN_TOO_LONG_ERROR } from "@/lib/files/visual-input";
 // Rules shared by the composer and the server. The server repeats every check and also inspects the bytes.
 
 export const attachmentErrors = {
-  unsupported: "That file type isn't supported. Attach text, Markdown, CSV, JSON, code, or a PDF.",
+  unsupported: "That file type isn't supported. Attach text, Markdown, CSV, JSON, code, a PDF, or a PNG, JPEG, or WebP image.",
   image: "That image type isn't supported. Attach a PNG, JPEG, or WebP image.",
   tooLarge: "That file is larger than 10 MB.",
   empty: "That file is empty.",

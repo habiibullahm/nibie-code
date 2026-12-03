@@ -98,7 +98,7 @@ export async function streamVisionRoute(route: ModelRoute, part: VisionPart, pro
     stream: true,
     stream_options: { include_usage: true },
     reasoning_effort: "low",
-    max_tokens: 8000,
+    max_completion_tokens: 8000,
     messages: [{ role: "user", content: [{ type: "text", text: prompt }, filePart] }],
   }, signal);
 }

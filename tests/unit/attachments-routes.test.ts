@@ -3,6 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { createClient, modelOptions } = vi.hoisted(() => ({ createClient: vi.fn(), modelOptions: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createSupabaseServerClient: createClient }));
 vi.mock("@/lib/ai/registry", () => ({ getModelOptions: modelOptions }));
+vi.mock("@/lib/attachments/extract", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/attachments/extract")>();
+  return { ...actual, extractAttachment: vi.fn(actual.extractAttachment) };
+});
 
 process.env.NEXT_PUBLIC_SUPABASE_URL ??= "https://example.supabase.co";
 process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??= "sb_publishable_test_key_not_secret";
@@ -19,6 +23,8 @@ import { tooManyDrafts } from "../../lib/attachments/service";
 import { finalizeAttachmentUpload, type AttachmentUploadClient } from "../../lib/attachments/storage";
 import type { MeteredReadResult } from "../../lib/files/metered-read";
 import { attachmentErrors } from "../../lib/attachments/rules";
+import { extractAttachment } from "../../lib/attachments/extract";
+import { buildPdf } from "../fixtures/attachments/pdf";
 
 const owner = "7c1f8a52-4f61-4d7e-9a3e-1b2c3d4e5f60";
 const stranger = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
@@ -339,6 +345,26 @@ describe("finalizeAttachmentUpload for an image", () => {
     expect(calls.findIndex((call) => call[0] === "storage.remove")).toBeGreaterThan(insertIndex);
     expect(client._storage.remove).toHaveBeenCalledWith([imagePath]);
     expect(JSON.stringify(result)).not.toContain("Quarterly totals");
+  });
+
+  it("parses a text-layer PDF once and saves it as a text read", async () => {
+    const pdfUpload = "c0ffee00-0000-4000-8000-0000000000bb";
+    const pdfBytes = buildPdf([["Launch window: Tuesday morning, with enough characters per page to count as text."]]);
+    const row = { data: { id: pdfUpload, user_id: owner, storage_path: `${owner}/drafts/${pdfUpload}/${pdfUpload}.pdf`, original_name: "spec.pdf", mime_type: "application/pdf", declared_size: pdfBytes.byteLength, expires_at: new Date(Date.now() + 60_000).toISOString() }, error: null };
+    const calls: unknown[][] = [];
+    const client = sessionClient({
+      calls,
+      fromResults: { attachment_upload_sessions: [row, { data: null, error: null }], message_attachments: [...capacityQueue(), { data: { ...savedRow, original_name: "spec.pdf", mime_type: "application/pdf", page_count: 1, read_by: "text" }, error: null }] },
+      download: { data: new Blob([new Uint8Array(pdfBytes)]), error: null },
+    });
+    const read = vi.fn();
+    vi.mocked(extractAttachment).mockClear();
+    const result = await finalizeAttachmentUpload(asUpload(client), owner, pdfUpload, Date.now(), { read: read as never });
+    expect(result.data).toMatchObject({ mimeType: "application/pdf", readBy: "text" });
+    expect(extractAttachment).toHaveBeenCalledTimes(1);
+    expect(read).not.toHaveBeenCalled();
+    const insert = calls.find((call) => call[0] === "insert" && typeof call[1] === "object" && call[1] && "extracted_text" in (call[1] as object))![1] as Record<string, unknown>;
+    expect(insert).toMatchObject({ read_by: "text", page_count: 1 });
   });
 
   it("returns the read error and keeps staging and the session, so a second finalize can succeed", async () => {

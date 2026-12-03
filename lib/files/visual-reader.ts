@@ -17,18 +17,21 @@ export const VISION_READ_PROMPT = [
 
 const READ_TIMEOUT_MS = 45_000;
 
+export type VisualReadFailureKind = "timeout" | "not_configured" | "blank" | "provider";
+
 export type VisualReadResult =
   | { ok: true; text: string; truncated: boolean; usage: ProviderTokenUsage | null; providerCalled: true }
-  | { ok: false; error: string; usage: ProviderTokenUsage | null; providerCalled: boolean };
+  | { ok: false; error: string; kind: VisualReadFailureKind; usage: ProviderTokenUsage | null; providerCalled: boolean };
 
 export async function readVisualFile(input: { kind: "image" | "pdf"; mimeType: string; filename: string; bytes: Uint8Array; signal: AbortSignal }): Promise<VisualReadResult> {
   const route = resolveVisionRoute();
-  if (!route) return { ok: false, error: "Reading images isn't available right now.", usage: null, providerCalled: false };
+  if (!route) return { ok: false, error: "Reading images isn't available right now.", kind: "not_configured", usage: null, providerCalled: false };
   const signal = AbortSignal.any([input.signal, AbortSignal.timeout(READ_TIMEOUT_MS)]);
   const base64 = Buffer.from(input.bytes).toString("base64");
   const part = input.kind === "image" ? { kind: "image" as const, mimeType: input.mimeType, base64 } : { kind: "pdf" as const, filename: input.filename, base64 };
   let raw = "";
   let usage: ProviderTokenUsage | null = null;
+  let cutByModel = false;
   try {
     const body = await streamVisionRoute(route, part, VISION_READ_PROMPT, signal);
     for await (const event of readOpenAiSse(body, signal)) {
@@ -37,11 +40,15 @@ export async function readVisualFile(input: { kind: "image" | "pdf"; mimeType: s
     }
   } catch (error) {
     // Never log or return provider text or file content: only a fixed or mapped message leaves this function.
-    if (signal.aborted) return { ok: false, error: "Reading that file took too long. Please try again.", usage: null, providerCalled: true };
-    const message = error instanceof ProviderRequestError || error instanceof ProviderStreamError ? error.message : "Nibie couldn't read that file. Please try again.";
-    return { ok: false, error: message, usage: null, providerCalled: true };
+    if (signal.aborted) return { ok: false, error: "Reading that file took too long. Please try again.", kind: "timeout", usage: null, providerCalled: true };
+    // Hitting the output limit still leaves a usable partial transcription: keep it, marked truncated.
+    if (error instanceof ProviderStreamError && error.finishReason === "length") cutByModel = true;
+    else {
+      const message = error instanceof ProviderRequestError || error instanceof ProviderStreamError ? error.message : "Nibie couldn't read that file. Please try again.";
+      return { ok: false, error: message, kind: "provider", usage: null, providerCalled: true };
+    }
   }
-  const { text, truncated } = bounded(normalizeText(raw));
-  if (!text) return { ok: false, error: "Nibie couldn't read any text or content in that image.", usage, providerCalled: true };
-  return { ok: true, text, truncated, usage, providerCalled: true };
+  const bound = bounded(normalizeText(raw));
+  if (!bound.text) return { ok: false, error: "Nibie couldn't read any text or content in that image.", kind: "blank", usage, providerCalled: true };
+  return { ok: true, text: bound.text, truncated: bound.truncated || cutByModel, usage, providerCalled: true };
 }

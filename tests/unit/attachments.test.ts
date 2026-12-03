@@ -19,6 +19,10 @@ describe("attachment rules", () => {
     expect(checkAttachmentFile({ name, size: 10, type: "" })).toMatchObject({ name });
   });
 
+  it("names images in the unsupported-type copy", () => {
+    expect(attachmentErrors.unsupported).toBe("That file type isn't supported. Attach text, Markdown, CSV, JSON, code, a PDF, or a PNG, JPEG, or WebP image.");
+  });
+
   it.each(["setup.exe", "archive.zip", "report.docx", "sheet.xlsx", "script.sh", "noextension", ".env"])("rejects %s as unsupported", (name) => {
     expect(checkAttachmentFile({ name, size: 10, type: "" })).toEqual({ error: name === ".env" ? attachmentErrors.badName : attachmentErrors.unsupported });
   });

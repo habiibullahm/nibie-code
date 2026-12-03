@@ -82,8 +82,10 @@ export async function saveDraftAttachment(
   file: { filename: string; mimeType: string; bytes: Uint8Array },
   now = Date.now(),
   preRead?: PreReadAttachment,
+  // The caller's own extractAttachment result for these bytes, so a text-layer PDF is not parsed twice.
+  alreadyChecked?: Awaited<ReturnType<typeof extractAttachment>>,
 ): Promise<{ data?: AttachmentSummary; error?: string }> {
-  const checked = await extractAttachment(file);
+  const checked = alreadyChecked ?? await extractAttachment(file);
   if ("error" in checked) return { error: checked.error };
   let extracted: ExtractedAttachment;
   if ("needsReading" in checked) {
