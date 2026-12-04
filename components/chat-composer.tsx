@@ -255,6 +255,7 @@ export const ChatComposer = memo(function ChatComposer({ ref, dockRef, sending, 
         </div>
       </form>
     </div>
+    {attachmentsEnabled ? <p className="composer-room-notice">Reading an image or scanned PDF uses 3 credits.</p> : null}
     {onRoomChange && roomSelectionNotice ? <p className="composer-room-notice" role="status">{roomSelectionNotice}</p> : null}
     <div className="composer-tools composer-secondary-tools">
       <div className="composer-left-tools">

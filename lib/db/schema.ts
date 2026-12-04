@@ -125,6 +125,7 @@ export const roomFiles = pgTable(
     storagePath: text("storage_path").notNull(),
     extractedText: text("extracted_text").notNull(),
     extractedTruncated: boolean("extracted_truncated").notNull().default(false),
+    readBy: text("read_by").notNull().default("text"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
@@ -138,7 +139,8 @@ export const roomFiles = pgTable(
     }).onDelete("cascade"),
     index("room_files_user_room_idx").on(table.userId, table.roomId, table.createdAt),
     check("room_files_name_length", sql`char_length(${table.originalName}) between 1 and 120 and ${table.originalName} = btrim(${table.originalName})`),
-    check("room_files_mime_allowlist", sql`${table.mimeType} in ('text/plain','text/markdown','text/csv','application/json','application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document','text/typescript','text/javascript','text/x-python','text/x-java-source','text/x-go','text/x-rust','application/sql','text/html','text/css','application/yaml','application/xml')`),
+    check("room_files_mime_allowlist", sql`${table.mimeType} in ('text/plain','text/markdown','text/csv','application/json','application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document','text/typescript','text/javascript','text/x-python','text/x-java-source','text/x-go','text/x-rust','application/sql','text/html','text/css','application/yaml','application/xml','image/png','image/jpeg','image/webp')`),
+    check("room_files_read_by_check", sql`${table.readBy} in ('text', 'vision')`),
     check("room_files_size_bounds", sql`${table.sizeBytes} between 1 and 5242880`),
     check("room_files_text_bounds", sql`char_length(${table.extractedText}) between 1 and 24000`),
     check(
@@ -636,6 +638,24 @@ export const workbenchDocumentVersions = pgTable(
   ],
 );
 
+// Owner-scoped in-flight image/scanned-PDF reads. id is the generation_id for usage/spend reservations;
+// the partial unique index lets exactly one read of a source run at a time.
+export const fileReadRuns = pgTable(
+  "file_read_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    sourceKey: text("source_key").notNull(),
+    status: text("status").notNull().default("reading"),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    completedAt: timestamp("completed_at", { withTimezone: true, mode: "date" }),
+  },
+  (table) => [
+    uniqueIndex("file_read_runs_user_source_reading_idx").on(table.userId, table.sourceKey).where(sql`${table.status} = 'reading'`),
+    check("file_read_runs_status_check", sql`${table.status} in ('reading', 'complete', 'failed')`),
+  ],
+);
+
 // A chat attachment: text extracted from a file the owner attached to one of their messages.
 // Short-lived staging metadata for direct-to-storage chat uploads. Bytes live in Storage only until finalize/cancel/TTL.
 export const attachmentUploadSessions = pgTable(
@@ -655,7 +675,7 @@ export const attachmentUploadSessions = pgTable(
     check("attachment_upload_sessions_name_length", sql`char_length(${table.originalName}) between 1 and 120 and ${table.originalName} = btrim(${table.originalName})`),
     check(
       "attachment_upload_sessions_mime_allowlist",
-      sql`${table.mimeType} in ('text/plain', 'text/markdown', 'text/csv', 'application/json', 'application/pdf', 'text/x-typescript', 'text/javascript', 'text/x-python', 'text/x-java', 'text/x-go', 'text/x-rust', 'application/sql', 'text/html', 'text/css', 'application/yaml', 'application/xml')`,
+      sql`${table.mimeType} in ('text/plain', 'text/markdown', 'text/csv', 'application/json', 'application/pdf', 'text/x-typescript', 'text/javascript', 'text/x-python', 'text/x-java', 'text/x-go', 'text/x-rust', 'application/sql', 'text/html', 'text/css', 'application/yaml', 'application/xml', 'image/png', 'image/jpeg', 'image/webp')`,
     ),
     check("attachment_upload_sessions_size_bounds", sql`${table.declaredSize} between 1 and 10485760`),
     check("attachment_upload_sessions_owner_path", sql`${table.storagePath} like (${table.userId})::text || '/%'`),
@@ -679,6 +699,7 @@ export const messageAttachments = pgTable(
     extractedText: text("extracted_text").notNull(),
     truncated: boolean("truncated").notNull().default(false),
     pageCount: integer("page_count"),
+    readBy: text("read_by").notNull().default("text"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
@@ -694,10 +715,11 @@ export const messageAttachments = pgTable(
     check("message_attachments_name_length", sql`char_length(${table.originalName}) between 1 and 120 and ${table.originalName} = btrim(${table.originalName})`),
     check(
       "message_attachments_mime_allowlist",
-      sql`${table.mimeType} in ('text/plain', 'text/markdown', 'text/csv', 'application/json', 'application/pdf', 'text/x-typescript', 'text/javascript', 'text/x-python', 'text/x-java', 'text/x-go', 'text/x-rust', 'application/sql', 'text/html', 'text/css', 'application/yaml', 'application/xml')`,
+      sql`${table.mimeType} in ('text/plain', 'text/markdown', 'text/csv', 'application/json', 'application/pdf', 'text/x-typescript', 'text/javascript', 'text/x-python', 'text/x-java', 'text/x-go', 'text/x-rust', 'application/sql', 'text/html', 'text/css', 'application/yaml', 'application/xml', 'image/png', 'image/jpeg', 'image/webp')`,
     ),
     check("message_attachments_size_bounds", sql`${table.sizeBytes} between 1 and 10485760`),
     check("message_attachments_text_bounds", sql`char_length(${table.extractedText}) between 1 and 24000`),
+    check("message_attachments_read_by_check", sql`${table.readBy} in ('text', 'vision')`),
     check("message_attachments_page_bounds", sql`${table.pageCount} IS NULL OR ${table.pageCount} between 1 and 100000`),
     check(
       "message_attachments_owner_path",

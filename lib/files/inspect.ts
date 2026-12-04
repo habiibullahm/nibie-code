@@ -1,11 +1,12 @@
 import { CANONICAL_MIME, MAX_EXTRACTED_CHARS, MAX_FILE_BYTES, type RoomFileExtension } from "@/lib/files/limits";
 import { getResolvedPDFJS } from "unpdf";
 import { inflateRawSync } from "node:zlib";
+import { classifyPdfText, imageMimeFromBytes, SCAN_TOO_LONG_ERROR, scannedPdfReadingEnabled } from "@/lib/files/visual-input";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const mimeToExtensions: Record<string, RoomFileExtension[]> = Object.fromEntries(Object.entries(CANONICAL_MIME).map(([ext, mime]) => [mime, [ext as RoomFileExtension]]));
-Object.assign(mimeToExtensions, { "text/x-markdown": ["md"], "application/csv": ["csv"], "text/comma-separated-values": ["csv"], "text/typescript": ["ts", "tsx"], "application/typescript": ["ts", "tsx"], "text/x-typescript": ["ts", "tsx"], "text/javascript": ["js", "jsx"], "application/javascript": ["js", "jsx"], "text/x-python": ["py"], "text/x-java-source": ["java"], "text/x-java": ["java"], "text/x-go": ["go"], "text/x-rust": ["rs"], "application/yaml": ["yaml", "yml"], "text/yaml": ["yaml", "yml"], "text/x-yaml": ["yaml", "yml"], "application/x-yaml": ["yaml", "yml"], "application/xml": ["xml"], "text/xml": ["xml"], "text/x-sql": ["sql"] });
+Object.assign(mimeToExtensions, { "text/x-markdown": ["md"], "application/csv": ["csv"], "text/comma-separated-values": ["csv"], "text/typescript": ["ts", "tsx"], "application/typescript": ["ts", "tsx"], "text/x-typescript": ["ts", "tsx"], "text/javascript": ["js", "jsx"], "application/javascript": ["js", "jsx"], "text/x-python": ["py"], "text/x-java-source": ["java"], "text/x-java": ["java"], "text/x-go": ["go"], "text/x-rust": ["rs"], "application/yaml": ["yaml", "yml"], "text/yaml": ["yaml", "yml"], "text/x-yaml": ["yaml", "yml"], "application/x-yaml": ["yaml", "yml"], "application/xml": ["xml"], "text/xml": ["xml"], "text/x-sql": ["sql"], "image/jpeg": ["jpg", "jpeg"] });
 
 const binarySignatures: number[][] = [
   [0x89, 0x50, 0x4e, 0x47],
@@ -30,6 +31,14 @@ export type InspectedRoomFile = {
 
 export type FileFailure = { error: string };
 
+// An image, or a PDF whose text layer is too thin: it must be read by the vision reader before it is saved.
+export type RoomFileNeedsReading = {
+  needsReading: { kind: "image" | "pdf"; displayName: string; extension: RoomFileExtension; mimeType: (typeof CANONICAL_MIME)[RoomFileExtension]; sizeBytes: number };
+};
+
+const imageError = "That image type isn't supported. Attach a PNG, JPEG, or WebP image.";
+const unsupportedImageExtensions = ["gif", "heic", "heif", "bmp", "svg", "tif", "tiff", "avif"];
+
 const supportedExtensions = Object.keys(CANONICAL_MIME).join(", .");
 const unsupported = `That file type isn't supported. Use a .${supportedExtensions} file.`;
 
@@ -44,7 +53,9 @@ export function displayFileName(filename: string): { name: string } | FileFailur
     return { error: "Choose a file with a clear name." };
   }
   if ([...cleaned].length > 120) return { error: "That file name is too long." };
-  if (!new RegExp(`\\.(${Object.keys(CANONICAL_MIME).join("|")})$`, "i").test(cleaned)) return { error: unsupported };
+  if (!new RegExp(`\\.(${Object.keys(CANONICAL_MIME).join("|")})$`, "i").test(cleaned)) {
+    return { error: unsupportedImageExtensions.includes(/\.([a-z0-9]+)$/i.exec(cleaned)?.[1]?.toLowerCase() ?? "") ? imageError : unsupported };
+  }
   return { name: cleaned };
 }
 
@@ -111,7 +122,7 @@ type PdfJsModule = Awaited<ReturnType<typeof getResolvedPDFJS>>;
 type PdfLoadingTask = ReturnType<PdfJsModule["getDocument"]>;
 type PdfDocument = Awaited<PdfLoadingTask["promise"]>;
 
-async function extractPdfText(bytes: Uint8Array): Promise<{ text: string; truncated: boolean } | FileFailure> {
+async function extractPdfText(bytes: Uint8Array): Promise<{ text: string; truncated: boolean; pageCount: number } | FileFailure> {
   let document: PdfDocument | undefined;
   let loadingTask: PdfLoadingTask | undefined;
   let taskDestroyed = false;
@@ -165,8 +176,7 @@ async function extractPdfText(bytes: Uint8Array): Promise<{ text: string; trunca
       pages.push(pageText);
     }
     const text = pages.join("\n\n");
-    if (!text.trim()) return { error: "That PDF contains no extractable text. Scanned PDFs aren't supported." };
-    return { text, truncated };
+    return { text, truncated, pageCount: document.numPages };
   } catch (error) {
     if (error instanceof Error && error.name === "PasswordException") return { error: "That PDF is password-protected." };
     return { error: "That PDF is corrupt or couldn't be read." };
@@ -175,7 +185,7 @@ async function extractPdfText(bytes: Uint8Array): Promise<{ text: string; trunca
   }
 }
 
-export async function inspectRoomFile(input: { filename: string; mimeType: string; bytes: Uint8Array }): Promise<InspectedRoomFile | FileFailure> {
+export async function inspectRoomFile(input: { filename: string; mimeType: string; bytes: Uint8Array }): Promise<InspectedRoomFile | RoomFileNeedsReading | FileFailure> {
   if (input.bytes.byteLength <= 0) return { error: "That file is empty." };
   if (input.bytes.byteLength > MAX_FILE_BYTES) return { error: "That file is larger than 5 MB." };
   const named = displayFileName(input.filename);
@@ -188,6 +198,11 @@ export async function inspectRoomFile(input: { filename: string; mimeType: strin
     const fromMime = mimeToExtensions[declared];
     if (!fromMime?.includes(extension)) return { error: unsupported };
   }
+  if (CANONICAL_MIME[extension].startsWith("image/")) {
+    // The bytes must prove the same image type the name and declared type claim.
+    if (imageMimeFromBytes(input.bytes) !== CANONICAL_MIME[extension]) return { error: imageError };
+    return { needsReading: { kind: "image", displayName: named.name, extension, mimeType: CANONICAL_MIME[extension], sizeBytes: input.bytes.byteLength } };
+  }
   let decoded: string;
   let pdfTruncated = false;
   try {
@@ -195,6 +210,11 @@ export async function inspectRoomFile(input: { filename: string; mimeType: strin
       if (input.bytes[0] !== 0x25 || input.bytes[1] !== 0x50 || input.bytes[2] !== 0x44 || input.bytes[3] !== 0x46) return { error: "That PDF is corrupt or invalid." };
       const extracted = await extractPdfText(input.bytes);
       if ("error" in extracted) return extracted;
+      // The over-100-page check runs inside extractPdfText, so it comes first; only then is a thin text layer treated as a scan.
+      const kind = classifyPdfText({ pageCount: extracted.pageCount, textChars: extracted.text.trim().length, flagEnabled: scannedPdfReadingEnabled() });
+      if (kind === "scan-too-long") return { error: SCAN_TOO_LONG_ERROR };
+      if (kind === "scanned") return { needsReading: { kind: "pdf", displayName: named.name, extension, mimeType: CANONICAL_MIME[extension], sizeBytes: input.bytes.byteLength } };
+      if (!extracted.text.trim()) return { error: "That PDF contains no extractable text. Scanned PDFs aren't supported." };
       decoded = extracted.text;
       pdfTruncated = extracted.truncated;
     } else if (extension === "docx") {

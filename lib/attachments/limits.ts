@@ -30,7 +30,7 @@ export const ATTACHMENT_UPLOAD_SESSION_TTL_MS = 2 * 60 * 60 * 1000;
 // Supabase TUS recommended chunk size (must be ≤6 MiB for the hosted Storage TUS endpoint).
 export const ATTACHMENT_TUS_CHUNK_SIZE = 6 * 1024 * 1024;
 
-export const ATTACHMENT_ACCEPT = ".txt,.md,.markdown,.json,.csv,.pdf,.ts,.tsx,.js,.jsx,.py,.java,.go,.rs,.sql,.html,.css,.yaml,.yml,.xml";
+export const ATTACHMENT_ACCEPT = ".txt,.md,.markdown,.json,.csv,.pdf,.ts,.tsx,.js,.jsx,.py,.java,.go,.rs,.sql,.html,.css,.yaml,.yml,.xml,.png,.jpg,.jpeg,.webp";
 
 export const ATTACHMENT_TYPES = {
   txt: { mime: "text/plain", label: "Text" },
@@ -53,6 +53,10 @@ export const ATTACHMENT_TYPES = {
   yaml: { mime: "application/yaml", label: "YAML" },
   yml: { mime: "application/yaml", label: "YAML" },
   xml: { mime: "application/xml", label: "XML" },
+  png: { mime: "image/png", label: "Image" },
+  jpg: { mime: "image/jpeg", label: "Image" },
+  jpeg: { mime: "image/jpeg", label: "Image" },
+  webp: { mime: "image/webp", label: "Image" },
 } as const;
 
 export type AttachmentExtension = keyof typeof ATTACHMENT_TYPES;
@@ -60,11 +64,12 @@ export type AttachmentMimeType = (typeof ATTACHMENT_TYPES)[AttachmentExtension][
 
 const labels = new Map<string, string>(Object.values(ATTACHMENT_TYPES).map((type) => [type.mime, type.label]));
 
-export function attachmentTypeLabel(mime: string) {
+export function attachmentTypeLabel(mime: string, readBy?: "text" | "vision" | string | null) {
+  if (mime === "application/pdf" && readBy === "vision") return "PDF (scanned)";
   return labels.get(mime) ?? "File";
 }
 
-export const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "bmp", "svg", "tif", "tiff", "avif"];
+export const IMAGE_EXTENSIONS = ["gif", "heic", "heif", "bmp", "svg", "tif", "tiff", "avif"];
 
 export function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;

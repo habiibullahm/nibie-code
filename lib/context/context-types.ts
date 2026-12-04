@@ -41,6 +41,9 @@ export type FileContextInput = {
   text: string;
   truncated?: boolean;
   excerpt?: boolean;
+  // "vision": the text is a transcription of an image or scanned PDF. Needs mimeType to say which.
+  readBy?: "text" | "vision";
+  mimeType?: string;
 };
 
 // Text of a file the user attached to one of their messages in this conversation, already authorized for this owner
@@ -48,6 +51,8 @@ export type FileContextInput = {
 export type AttachmentContextInput = {
   name: string;
   typeLabel: string;
+  // "vision": the text is a transcription of an image or scanned PDF, not text parsed from the file.
+  readBy: "text" | "vision";
   text: string;
   // The saved text is not the whole file (cut at the text limit, or PDF pages beyond the page limit).
   truncated: boolean;

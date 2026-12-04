@@ -3,6 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { createClient, modelOptions } = vi.hoisted(() => ({ createClient: vi.fn(), modelOptions: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createSupabaseServerClient: createClient }));
 vi.mock("@/lib/ai/registry", () => ({ getModelOptions: modelOptions }));
+vi.mock("@/lib/attachments/extract", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/attachments/extract")>();
+  return { ...actual, extractAttachment: vi.fn(actual.extractAttachment) };
+});
 
 process.env.NEXT_PUBLIC_SUPABASE_URL ??= "https://example.supabase.co";
 process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??= "sb_publishable_test_key_not_secret";
@@ -12,9 +16,15 @@ import { POST as uploadInit } from "../../app/api/chat/attachments/upload-init/r
 import { POST as finalizeUpload } from "../../app/api/chat/attachments/finalize/route";
 import { DELETE } from "../../app/api/chat/attachments/[attachmentId]/route";
 import { GET as downloadAttachment } from "../../app/api/chat/attachments/[attachmentId]/download/route";
+import { GET as readingAttachment } from "../../app/api/chat/attachments/[attachmentId]/reading/route";
 import { addUserMessageAction, startConversationAction } from "../../app/actions/chat";
 import { CHAT_ATTACHMENTS_BUCKET, MAX_ATTACHMENT_BYTES } from "../../lib/attachments/limits";
+import { tooManyDrafts } from "../../lib/attachments/service";
+import { finalizeAttachmentUpload, type AttachmentUploadClient } from "../../lib/attachments/storage";
+import type { MeteredReadResult } from "../../lib/files/metered-read";
 import { attachmentErrors } from "../../lib/attachments/rules";
+import { extractAttachment } from "../../lib/attachments/extract";
+import { buildPdf } from "../fixtures/attachments/pdf";
 
 const owner = "7c1f8a52-4f61-4d7e-9a3e-1b2c3d4e5f60";
 const stranger = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
@@ -61,7 +71,7 @@ function sessionClient(options: {
     createSignedUrl: vi.fn(async () => options.signedDownload ?? { data: { signedUrl: "https://storage.example/download?token=1" }, error: null }),
     download: vi.fn(async () => options.download ?? { data: new Blob(["hello"]), error: null }),
     upload: vi.fn(async () => ({ error: options.uploadError ?? null })),
-    remove: vi.fn(async () => ({ data: null, error: options.removeError ?? null })),
+    remove: vi.fn(async (paths: string[]) => { calls.push(["storage.remove", paths]); return { data: null, error: options.removeError ?? null }; }),
   };
   return {
     auth: signedIn,
@@ -108,7 +118,7 @@ describe("POST /api/chat/attachments/upload-init", () => {
   it("rejects images, unsupported files and oversized uploads before signing", async () => {
     const client = sessionClient();
     createClient.mockResolvedValue(client);
-    const image = await uploadInit(jsonRequest("http://localhost/api/chat/attachments/upload-init", { name: "photo.png", size: 10, type: "image/png" }));
+    const image = await uploadInit(jsonRequest("http://localhost/api/chat/attachments/upload-init", { name: "anim.gif", size: 10, type: "image/gif" }));
     expect(image.status).toBe(400);
     expect(await image.json()).toEqual({ error: attachmentErrors.image });
     expect((await uploadInit(jsonRequest("http://localhost/api/chat/attachments/upload-init", { name: "tool.exe", size: 10, type: "" }))).status).toBe(400);
@@ -189,7 +199,7 @@ describe("POST /api/chat/attachments/finalize", () => {
     const response = await finalizeUpload(jsonRequest("http://localhost/api/chat/attachments/finalize", { uploadId }));
     expect(response.status).toBe(201);
     const body = await response.json();
-    expect(body).toEqual({ attachment: { id: attachmentId, name: "attachment-a.txt", mimeType: "text/plain", sizeBytes: size, truncated: false, pageCount: null } });
+    expect(body).toEqual({ attachment: { id: attachmentId, name: "attachment-a.txt", mimeType: "text/plain", sizeBytes: size, truncated: false, pageCount: null, readBy: "text" } });
     expect(JSON.stringify(body)).not.toContain("Cedar Harbor");
     expect(client._storage.download).toHaveBeenCalledWith(stagingPath);
     expect(client._storage.upload).toHaveBeenCalled();
@@ -301,6 +311,127 @@ describe("POST /api/chat/attachments/finalize", () => {
   });
 });
 
+describe("finalizeAttachmentUpload for an image", () => {
+  const imageUpload = "c0ffee00-0000-4000-8000-0000000000aa";
+  const pngBytes = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4);
+  const imagePath = `${owner}/drafts/${imageUpload}/${imageUpload}.png`;
+  const sessionRow = (bytes: Uint8Array = pngBytes, name = "shot.png") => ({
+    data: { id: imageUpload, user_id: owner, storage_path: imagePath, original_name: name, mime_type: "image/png", declared_size: bytes.byteLength, expires_at: new Date(Date.now() + 60_000).toISOString() },
+    error: null,
+  });
+  const savedRow = { id: attachmentId, original_name: "shot.png", mime_type: "image/png", size_bytes: pngBytes.byteLength, truncated: false, page_count: null, read_by: "vision" };
+  const capacityQueue = () => [{ data: [], error: null }, { data: null, error: null, count: 0 }];
+  // Draft limit check before the read, then the same check and the insert at save.
+  const saveQueue = () => [...capacityQueue(), ...capacityQueue(), { data: savedRow, error: null }];
+  const asUpload = (client: ReturnType<typeof sessionClient>) => client as unknown as AttachmentUploadClient;
+  const finalize = (client: ReturnType<typeof sessionClient>, read: (file: never) => Promise<MeteredReadResult>) =>
+    finalizeAttachmentUpload(asUpload(client), owner, imageUpload, Date.now(), { read: read as never });
+
+  it("stores the reader's text with read_by vision, then removes staging", async () => {
+    const calls: unknown[][] = [];
+    const client = sessionClient({
+      calls,
+      fromResults: { attachment_upload_sessions: [sessionRow(), { data: null, error: null }], message_attachments: saveQueue() },
+      download: { data: new Blob([pngBytes]), error: null },
+    });
+    const read = vi.fn(async (): Promise<MeteredReadResult> => ({ ok: true, text: "Quarterly totals: 42", truncated: true }));
+    const result = await finalize(client, read);
+    expect(result.error).toBeUndefined();
+    expect(result.data).toMatchObject({ id: attachmentId, mimeType: "image/png", pageCount: null, readBy: "vision" });
+    expect(read).toHaveBeenCalledWith(expect.objectContaining({ kind: "image", mimeType: "image/png", filename: "shot.png", sourceKey: `upload:${imageUpload}` }));
+    const insertIndex = calls.findIndex((call) => call[0] === "insert" && typeof call[1] === "object" && call[1] && "extracted_text" in (call[1] as object));
+    const insert = calls[insertIndex][1] as Record<string, unknown>;
+    expect(insert).toMatchObject({ extracted_text: "Quarterly totals: 42", truncated: true, read_by: "vision", mime_type: "image/png", page_count: null });
+    expect(calls.findIndex((call) => call[0] === "storage.remove")).toBeGreaterThan(insertIndex);
+    expect(client._storage.remove).toHaveBeenCalledWith([imagePath]);
+    expect(JSON.stringify(result)).not.toContain("Quarterly totals");
+  });
+
+  it("parses a text-layer PDF once and saves it as a text read", async () => {
+    const pdfUpload = "c0ffee00-0000-4000-8000-0000000000bb";
+    const pdfBytes = buildPdf([["Launch window: Tuesday morning, with enough characters per page to count as text."]]);
+    const row = { data: { id: pdfUpload, user_id: owner, storage_path: `${owner}/drafts/${pdfUpload}/${pdfUpload}.pdf`, original_name: "spec.pdf", mime_type: "application/pdf", declared_size: pdfBytes.byteLength, expires_at: new Date(Date.now() + 60_000).toISOString() }, error: null };
+    const calls: unknown[][] = [];
+    const client = sessionClient({
+      calls,
+      fromResults: { attachment_upload_sessions: [row, { data: null, error: null }], message_attachments: [...capacityQueue(), { data: { ...savedRow, original_name: "spec.pdf", mime_type: "application/pdf", page_count: 1, read_by: "text" }, error: null }] },
+      download: { data: new Blob([new Uint8Array(pdfBytes)]), error: null },
+    });
+    const read = vi.fn();
+    vi.mocked(extractAttachment).mockClear();
+    const result = await finalizeAttachmentUpload(asUpload(client), owner, pdfUpload, Date.now(), { read: read as never });
+    expect(result.data).toMatchObject({ mimeType: "application/pdf", readBy: "text" });
+    expect(extractAttachment).toHaveBeenCalledTimes(1);
+    expect(read).not.toHaveBeenCalled();
+    const insert = calls.find((call) => call[0] === "insert" && typeof call[1] === "object" && call[1] && "extracted_text" in (call[1] as object))![1] as Record<string, unknown>;
+    expect(insert).toMatchObject({ read_by: "text", page_count: 1 });
+  });
+
+  it("returns the read error and keeps staging and the session, so a second finalize can succeed", async () => {
+    const calls: unknown[][] = [];
+    const client = sessionClient({
+      calls,
+      fromResults: { attachment_upload_sessions: [sessionRow(), sessionRow(), { data: null, error: null }], message_attachments: [...capacityQueue(), ...saveQueue()] },
+      download: { data: new Blob([pngBytes]), error: null },
+    });
+    const failing = vi.fn(async (): Promise<MeteredReadResult> => ({ ok: false, error: "Reading that file took too long. Please try again.", status: 504 }));
+    expect(await finalize(client, failing)).toEqual({ error: "Reading that file took too long. Please try again.", status: 504 });
+    expect(client._storage.remove).not.toHaveBeenCalled();
+    expect(calls.some((call) => call[0] === "delete")).toBe(false);
+    expect(calls.some((call) => call[0] === "insert")).toBe(false);
+
+    const succeeding = vi.fn(async (): Promise<MeteredReadResult> => ({ ok: true, text: "Hello", truncated: false }));
+    const second = await finalize(client, succeeding);
+    expect(second.data).toMatchObject({ readBy: "vision" });
+    expect(client._storage.remove).toHaveBeenCalledWith([imagePath]);
+  });
+
+  it("refuses at the draft limit before reading or charging, and keeps staging", async () => {
+    const client = sessionClient({
+      fromResults: { attachment_upload_sessions: [sessionRow()], message_attachments: [{ data: [], error: null }, { data: null, error: null, count: 20 }] },
+      download: { data: new Blob([pngBytes]), error: null },
+    });
+    const read = vi.fn(async (): Promise<MeteredReadResult> => ({ ok: true, text: "x", truncated: false }));
+    expect(await finalize(client, read)).toEqual({ error: tooManyDrafts });
+    expect(read).not.toHaveBeenCalled();
+    expect(client._storage.remove).not.toHaveBeenCalled();
+    expect(client._storage.upload).not.toHaveBeenCalled();
+  });
+
+  it("keeps staging when the weekly limit refuses the read", async () => {
+    const client = sessionClient({
+      fromResults: { attachment_upload_sessions: [sessionRow()] },
+      download: { data: new Blob([pngBytes]), error: null },
+    });
+    const refused = vi.fn(async (): Promise<MeteredReadResult> => ({ ok: false, error: "You've used this week's credits.", status: 429 }));
+    expect(await finalize(client, refused)).toEqual({ error: "You've used this week's credits.", status: 429 });
+    expect(client._storage.remove).not.toHaveBeenCalled();
+    expect(client._storage.upload).not.toHaveBeenCalled();
+  });
+
+  it("rejects a spoofed image before any read, and removes staging", async () => {
+    const jpeg = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46);
+    const client = sessionClient({
+      fromResults: { attachment_upload_sessions: [sessionRow(jpeg), { data: null, error: null }] },
+      download: { data: new Blob([jpeg]), error: null },
+    });
+    const read = vi.fn(async (): Promise<MeteredReadResult> => ({ ok: true, text: "x", truncated: false }));
+    expect(await finalize(client, read)).toEqual({ error: attachmentErrors.image });
+    expect(read).not.toHaveBeenCalled();
+    expect(client._storage.remove).toHaveBeenCalledWith([imagePath]);
+  });
+
+  it("refuses to read when no reader is wired", async () => {
+    const client = sessionClient({
+      fromResults: { attachment_upload_sessions: [sessionRow()] },
+      download: { data: new Blob([pngBytes]), error: null },
+    });
+    const result = await finalizeAttachmentUpload(asUpload(client), owner, imageUpload);
+    expect(result.error).toBe("Reading images isn't available right now.");
+    expect(client._storage.remove).not.toHaveBeenCalled();
+  });
+});
+
 describe("DELETE /api/chat/attachments/[attachmentId]", () => {
   beforeEach(() => { createClient.mockReset(); });
 
@@ -372,6 +503,38 @@ describe("GET /api/chat/attachments/[attachmentId]/download", () => {
       expect(await response.json()).toEqual({ error: attachmentErrors.unavailable });
       expect(client._storage.createSignedUrl).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe("GET /api/chat/attachments/[attachmentId]/reading", () => {
+  beforeEach(() => { createClient.mockReset(); });
+  const call = (id = attachmentId) => readingAttachment(new Request(`http://localhost/api/chat/attachments/${id}/reading`), { params: Promise.resolve({ attachmentId: id }) });
+
+  it("returns the stored transcription to the owner, uncached, selecting only vision rows", async () => {
+    const calls: unknown[][] = [];
+    createClient.mockResolvedValue(sessionClient({ calls, fromResults: { message_attachments: [{ data: { extracted_text: "Board: ship Friday", truncated: true }, error: null }] } }));
+    const response = await call();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ text: "Board: ship Friday", truncated: true });
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(calls).toContainEqual(["eq", "read_by", "vision"]);
+    expect(calls).toContainEqual(["eq", "id", attachmentId]);
+  });
+
+  it("answers 404 unavailable for a text-read, missing, or other owner's attachment", async () => {
+    createClient.mockResolvedValue(sessionClient({ fromResults: { message_attachments: [{ data: null, error: null }] } }));
+    const response = await call();
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: attachmentErrors.unavailable });
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("requires a session and a valid id", async () => {
+    createClient.mockResolvedValue({ auth: { getClaims: async () => ({ data: null, error: new Error("none") }) }, from: vi.fn() });
+    expect((await call()).status).toBe(401);
+    createClient.mockResolvedValue(sessionClient());
+    expect((await call("not-a-uuid")).status).toBe(400);
   });
 });
 

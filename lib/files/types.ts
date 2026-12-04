@@ -4,4 +4,5 @@ export type RoomFileSummary = {
   mime_type: string;
   size_bytes: number;
   created_at: string;
+  read_by: "text" | "vision";
 };

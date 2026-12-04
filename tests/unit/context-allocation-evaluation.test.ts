@@ -23,7 +23,7 @@ const room = { name: "Architecture", instructions: "Respect the newest correctio
   openQuestions: "Human review", next: "Verify flows",
 } };
 const files = [{ name: "plan.txt", text: "authorized project context ".repeat(400) }];
-const attachments = [{ name: "notes.txt", typeLabel: "Text", text: "authorized thread attachment ".repeat(1_000), truncated: false, pageCount: null, current: true }];
+const attachments = [{ name: "notes.txt", typeLabel: "Text", readBy: "text" as const, text: "authorized thread attachment ".repeat(1_000), truncated: false, pageCount: null, current: true }];
 const scenarios: Array<[string, Partial<BuildContextInput>]> = [
   ["short", { messages: [{ role: "user", content: current, position: 1 }], currentPosition: 1 }],
   ["long", {}],

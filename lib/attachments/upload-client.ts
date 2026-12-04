@@ -1,6 +1,7 @@
 "use client";
 
 import { Upload } from "tus-js-client";
+import { downscaleImage } from "@/lib/attachments/downscale";
 import { ATTACHMENT_TUS_CHUNK_SIZE } from "@/lib/attachments/limits";
 
 export type TusUploadTicket = {
@@ -10,6 +11,11 @@ export type TusUploadTicket = {
   tusEndpoint: string;
   contentType: string;
 };
+
+// Large images are shrunk before the size checks and the upload; every other file is untouched.
+export function prepareUploadFile(file: File): Promise<File> {
+  return file.type.startsWith("image/") ? downscaleImage(file) : Promise.resolve(file);
+}
 
 // Browser TUS resumable upload to Supabase Storage using a signed upload token (x-signature).
 // File bytes never pass through a Vercel Function body.

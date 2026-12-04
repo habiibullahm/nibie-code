@@ -164,7 +164,7 @@ describe("bounded chat continuity", () => {
     const plan = buildContext(input({
       messages: thread, currentPosition: 9, summary: summary(3), responseMode,
       capabilities: { contextWindowTokens: estimateTokens(CONTEXT_POLICY_TEXT) + protectedTokens + 1_500 + 4, maxOutputTokens: 4 },
-      attachments: [{ name: "large.txt", typeLabel: "Text", text: "x".repeat(24_000), truncated: false, pageCount: null, current: true }],
+      attachments: [{ name: "large.txt", typeLabel: "Text", readBy: "text", text: "x".repeat(24_000), truncated: false, pageCount: null, current: true }],
     }));
     expect(plan.blocks.find((block) => block.id === "thread_summary")?.included).toBe(true);
     expect(plan.blocks.find((block) => block.id === "thread_summary")?.authority).toBe("untrusted_data");
@@ -178,7 +178,7 @@ describe("bounded chat continuity", () => {
     const plan = buildContext(input({
       messages: thread, currentPosition: 9, summary: summary(2), responseMode,
       capabilities: { contextWindowTokens: estimateTokens(CONTEXT_POLICY_TEXT) + 1_600, maxOutputTokens: 4 },
-      attachments: [{ name: "large.txt", typeLabel: "Text", text: "x".repeat(24_000), truncated: false, pageCount: null, current: true }],
+      attachments: [{ name: "large.txt", typeLabel: "Text", readBy: "text", text: "x".repeat(24_000), truncated: false, pageCount: null, current: true }],
     }));
     expect(plan.blocks.find((block) => block.id === "thread_summary")?.included).toBe(true);
     expect(plan.blocks.filter((block) => block.dialogueRole).map((block) => block.text)).toEqual(thread.slice(2).map((message) => message.content));

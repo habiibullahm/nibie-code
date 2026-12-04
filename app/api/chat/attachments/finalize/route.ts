@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getAuthenticatedUser } from "@/lib/auth/get-user";
 import { attachmentErrors } from "@/lib/attachments/rules";
 import { attachmentsUnavailable, tooManyDrafts } from "@/lib/attachments/service";
+import { meteredVisualRead } from "@/lib/files/metered-read";
+import { requestIdFrom } from "@/lib/observability/request-id";
 import { cancelAttachmentUpload, finalizeAttachmentUpload, type AttachmentUploadClient } from "@/lib/attachments/storage";
 
 export const runtime = "nodejs";
@@ -39,9 +42,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true }, { status: 200 });
     }
 
-    const finalized = await finalizeAttachmentUpload(supabase as unknown as AttachmentUploadClient, user.id, uploadId);
+    const requestId = requestIdFrom(request);
+    const finalized = await finalizeAttachmentUpload(supabase as unknown as AttachmentUploadClient, user.id, uploadId, Date.now(), {
+      read: (file) => meteredVisualRead({
+        supabase: supabase as unknown as SupabaseClient,
+        userId: user.id,
+        requestId,
+        sourceKey: file.sourceKey,
+        file: { kind: file.kind, mimeType: file.mimeType, filename: file.filename, bytes: file.bytes },
+        signal: request.signal,
+      }),
+    });
     if (finalized.error || !finalized.data) {
-      const status = finalized.error === attachmentErrors.tooLarge ? 413
+      const status = finalized.status ? finalized.status
+        : finalized.error === attachmentErrors.tooLarge ? 413
         : finalized.error === tooManyDrafts ? 409
         : finalized.error === attachmentsUnavailable || finalized.error === attachmentErrors.saveFailed ? 503
         : finalized.error === attachmentErrors.unavailable ? 409

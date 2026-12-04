@@ -8,6 +8,7 @@ What's new in Nibie Chat.
 
 ### Added
 
+- Attach a PNG, JPEG, or WebP image to a chat, or add one to a Room as a file, and Nibie reads the text and describes it once when you upload, so you can ask about it. Large photos are shrunk in your browser before they upload. Each read uses 3 credits and is refunded if it fails. A What Nibie read button next to the file shows exactly what Nibie read, for you only.
 - Save providers and agents in Settings. A new chat can start with Nibie or one of your agents. Nibie Router is one provider route. Chats you already started on Fast, Balanced, or High stay on that mode, and a chat that already has an agent keeps it.
 - Start a temporary chat from the ghost button next to New chat: it stays out of your history and search, doesn't use or update Memory, and is deleted when you leave it. If you just close the tab, it expires 24 hours after it started and is deleted soon after. Temporary chats are General only and don't take attachments.
 - Try the demo on the landing page opens a public /demo workspace with recorded chat and cited-research replies, no account and no live model calls.
@@ -103,7 +104,7 @@ What's new in Nibie Chat.
 
 ### Known issues
 
-- Attachments can't yet include images or scanned PDFs. Attachments uploaded before owner download shipped may not have a downloadable original.
+- Scanned PDFs can't be read yet; a PDF with no text layer is still refused. Attachments uploaded before owner download shipped may not have a downloadable original.
 
 ## Current development
 

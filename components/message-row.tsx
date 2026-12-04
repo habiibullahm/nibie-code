@@ -5,6 +5,7 @@ import { Download, FilePenLine, FileText, Pencil, RefreshCw } from "lucide-react
 import { attachmentTypeLabel, formatBytes } from "@/lib/attachments/limits";
 import type { AttachmentSummary } from "@/lib/attachments/types";
 import { ResponseCopyButton } from "@/components/copy-button";
+import { ReadingButton } from "@/components/reading-dialog";
 import { MessageMarkdown } from "@/components/message-markdown";
 import { MessageSources } from "@/components/message-sources";
 import { useChatFlag } from "@/components/use-chat-preferences";
@@ -57,7 +58,7 @@ function MessageEditor({ message, disabled, onCancel, onSave }: { message: Persi
 function MessageAttachments({ attachments }: { attachments: AttachmentSummary[] }) {
   return <ul className="message-attachments" aria-label="Attachments">
     {attachments.map((attachment) => {
-      const meta = `${attachment.name} · ${attachmentTypeLabel(attachment.mimeType)} · ${formatBytes(attachment.sizeBytes)}${attachment.truncated ? " · partly read" : ""}`;
+      const meta = `${attachment.name} · ${attachmentTypeLabel(attachment.mimeType, attachment.readBy)} · ${formatBytes(attachment.sizeBytes)}${attachment.truncated ? " · partly read" : ""}`;
       return <li key={attachment.id} className="message-attachment" title={meta}>
         <a
           className="message-attachment-download"
@@ -69,6 +70,7 @@ function MessageAttachments({ attachments }: { attachments: AttachmentSummary[] 
           <span>{attachment.name}</span>
           <Download size={12} aria-hidden="true" className="message-attachment-download-icon" />
         </a>
+        {attachment.readBy === "vision" ? <ReadingButton url={`/api/chat/attachments/${attachment.id}/reading`} /> : null}
       </li>;
     })}
   </ul>;

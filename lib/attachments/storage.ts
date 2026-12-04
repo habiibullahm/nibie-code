@@ -14,12 +14,15 @@ import {
 import { attachmentErrors, attachmentName, checkAttachmentFile } from "@/lib/attachments/rules";
 import {
   attachmentsUnavailable,
+  checkDraftCapacity,
   purgeExpiredDraftAttachments,
   saveDraftAttachment,
   tooManyDrafts,
   type AttachmentClient,
 } from "@/lib/attachments/service";
+import { extractAttachment } from "@/lib/attachments/extract";
 import type { AttachmentSummary } from "@/lib/attachments/types";
+import type { MeteredReadResult } from "@/lib/files/metered-read";
 import { getSupabasePublicConfig } from "@/lib/config/supabase";
 import { schemaUnavailable } from "@/lib/chat/schema-error";
 import { operationalCodes } from "@/lib/observability/codes";
@@ -210,12 +213,18 @@ export async function initAttachmentUpload(
   };
 }
 
+// Reads one image or scanned PDF through the metered vision reader (charged once, refunded on failure).
+export type FinalizeAttachmentOptions = {
+  read?: (file: { kind: "image" | "pdf"; mimeType: string; filename: string; bytes: Uint8Array; sourceKey: string }) => Promise<MeteredReadResult>;
+};
+
 export async function finalizeAttachmentUpload(
   client: AttachmentUploadClient,
   ownerId: string,
   uploadId: string,
   now = Date.now(),
-): Promise<{ data?: AttachmentSummary; error?: string }> {
+  options: FinalizeAttachmentOptions = {},
+): Promise<{ data?: AttachmentSummary; error?: string; status?: number }> {
   if (!uuidPattern.test(uploadId)) return { error: attachmentErrors.saveFailed };
 
   const loaded = await sessions(client).select("id,user_id,storage_path,original_name,mime_type,declared_size,expires_at").eq("id", uploadId).maybeSingle();
@@ -243,23 +252,49 @@ export async function finalizeAttachmentUpload(
   }
 
   const bytes = new Uint8Array(await downloaded.data.arrayBuffer());
-  // Always delete staging after read (success and failure paths).
-  await removeStaging(client, session.storage_path);
-  await Promise.resolve(sessions(client).delete().eq("id", uploadId)).then(() => undefined, () => undefined);
+  const dropStaging = async () => {
+    await removeStaging(client, session.storage_path);
+    await Promise.resolve(sessions(client).delete().eq("id", uploadId)).then(() => undefined, () => undefined);
+  };
+  const file = { filename: session.original_name, mimeType: session.mime_type, bytes };
+  const mayNeedReading = session.mime_type === "application/pdf" || session.mime_type.startsWith("image/");
 
-  if (bytes.byteLength <= 0) return { error: attachmentErrors.empty };
-  if (bytes.byteLength > MAX_ATTACHMENT_BYTES) return { error: attachmentErrors.tooLarge };
-  if (bytes.byteLength !== session.declared_size) return { error: attachmentErrors.saveFailed };
+  if (!mayNeedReading) {
+    // Always delete staging after read (success and failure paths).
+    await dropStaging();
+    if (bytes.byteLength <= 0) return { error: attachmentErrors.empty };
+    if (bytes.byteLength > MAX_ATTACHMENT_BYTES) return { error: attachmentErrors.tooLarge };
+    if (bytes.byteLength !== session.declared_size) return { error: attachmentErrors.saveFailed };
+    const named = attachmentName(session.original_name);
+    if ("error" in named) return { error: named.error };
+    // extractAttachment (inside saveDraftAttachment) re-checks type/bytes; text capped at 24k chars.
+    return saveDraftAttachment(client, ownerId, file, now);
+  }
 
+  // An image or PDF may need a paid read. Staging and session stay until the draft is saved, so a failed read can be retried.
+  const rejected = async (error: string) => { await dropStaging(); return { error }; };
+  if (bytes.byteLength <= 0) return rejected(attachmentErrors.empty);
+  if (bytes.byteLength > MAX_ATTACHMENT_BYTES) return rejected(attachmentErrors.tooLarge);
+  if (bytes.byteLength !== session.declared_size) return rejected(attachmentErrors.saveFailed);
   const named = attachmentName(session.original_name);
-  if ("error" in named) return { error: named.error };
+  if ("error" in named) return rejected(named.error);
+  const checked = await extractAttachment(file);
+  if ("error" in checked) return rejected(checked.error);
+  if (!("needsReading" in checked)) {
+    await dropStaging();
+    return saveDraftAttachment(client, ownerId, file, now, undefined, checked);
+  }
 
-  // extractAttachment (inside saveDraftAttachment) re-checks type/bytes; text capped at 24k chars.
-  return saveDraftAttachment(client, ownerId, {
-    filename: session.original_name,
-    mimeType: session.mime_type,
-    bytes,
-  }, now);
+  if (!options.read) return { error: "Reading images isn't available right now.", status: 503 };
+  // Name, size and bytes were checked above; check the draft limit too, so a read that is charged can't then fail at save.
+  const capacity = await checkDraftCapacity(client, ownerId, now);
+  if (capacity.error) return capacity;
+  const read = await options.read({ kind: checked.needsReading.kind, mimeType: checked.needsReading.mimeType, filename: session.original_name, bytes, sourceKey: `upload:${uploadId}` });
+  if (!read.ok) return { error: read.error, status: read.status };
+  // shortcut: a rare storage or insert failure after a good read is retried with a second read and charge, add reuse of the complete run if it shows up.
+  const saved = await saveDraftAttachment(client, ownerId, file, now, { text: read.text, truncated: read.truncated });
+  if (saved.data) await dropStaging();
+  return saved;
 }
 
 export async function cancelAttachmentUpload(client: AttachmentUploadClient, ownerId: string, uploadId: string): Promise<{ error?: string }> {

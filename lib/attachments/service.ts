@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { schemaUnavailable } from "@/lib/chat/schema-error";
-import { extractAttachment } from "@/lib/attachments/extract";
+import { extractAttachment, type ExtractedAttachment } from "@/lib/attachments/extract";
 import { CHAT_ATTACHMENTS_BUCKET, DRAFT_ATTACHMENT_TTL_MS, MAX_DRAFT_ATTACHMENTS, type AttachmentExtension } from "@/lib/attachments/limits";
 import { attachmentErrors, attachmentName } from "@/lib/attachments/rules";
 import { attachmentSummaryColumns, toAttachmentSummary, type AttachmentRow, type AttachmentSummary } from "@/lib/attachments/types";
@@ -58,28 +58,50 @@ export async function purgeExpiredDraftAttachments(client: AttachmentClient, own
   }
 }
 
-// Extracts the file's text, stores original bytes in the durable private bucket, and saves an unlinked draft.
-// Row-level security scopes every query to the signed-in owner; there is no service-role path.
-export async function saveDraftAttachment(
-  client: AttachmentClient,
-  ownerId: string,
-  file: { filename: string; mimeType: string; bytes: Uint8Array },
-  now = Date.now(),
-): Promise<{ data?: AttachmentSummary; error?: string }> {
-  const extracted = await extractAttachment(file);
-  if ("error" in extracted) return { error: extracted.error };
-  const named = attachmentName(extracted.name);
-  if ("error" in named) return { error: named.error };
-
-  const table = () => client.from("message_attachments");
+// Purges expired drafts, then refuses when the owner already holds the maximum of unsent drafts.
+export async function checkDraftCapacity(client: AttachmentClient, ownerId: string, now = Date.now()): Promise<{ error?: string }> {
   await purgeExpiredDraftAttachments(client, ownerId, now);
-  const counted = await table().select("id", { count: "exact", head: true }).is("message_id", null);
+  const counted = await client.from("message_attachments").select("id", { count: "exact", head: true }).is("message_id", null);
   if (schemaUnavailable(counted.error)) return { error: attachmentsUnavailable };
   if (counted.error) {
     logError("attachment.save.failed", { code: operationalCodes.attachmentSaveFailed, stage: "count" });
     return { error: attachmentErrors.saveFailed };
   }
   if ((counted.count ?? 0) >= MAX_DRAFT_ATTACHMENTS) return { error: tooManyDrafts };
+  return {};
+}
+
+// Text read from an image or scanned PDF by the vision reader, saved in place of extracted text.
+export type PreReadAttachment = { text: string; truncated: boolean };
+
+// Extracts the file's text (or saves the pre-read text of a file that needed the vision reader), stores original bytes in the durable private bucket, and saves an unlinked draft.
+// Row-level security scopes every query to the signed-in owner; there is no service-role path.
+export async function saveDraftAttachment(
+  client: AttachmentClient,
+  ownerId: string,
+  file: { filename: string; mimeType: string; bytes: Uint8Array },
+  now = Date.now(),
+  preRead?: PreReadAttachment,
+  // The caller's own extractAttachment result for these bytes, so a text-layer PDF is not parsed twice.
+  alreadyChecked?: Awaited<ReturnType<typeof extractAttachment>>,
+): Promise<{ data?: AttachmentSummary; error?: string }> {
+  const checked = alreadyChecked ?? await extractAttachment(file);
+  if ("error" in checked) return { error: checked.error };
+  let extracted: ExtractedAttachment;
+  if ("needsReading" in checked) {
+    // Nothing is stored for a file that still needs its read.
+    if (!preRead) return { error: attachmentErrors.saveFailed };
+    const { name, mimeType, sizeBytes, pageCount } = checked.needsReading;
+    extracted = { name, mimeType, sizeBytes, pageCount, text: preRead.text, truncated: preRead.truncated };
+  } else {
+    extracted = checked;
+  }
+  const named = attachmentName(extracted.name);
+  if ("error" in named) return { error: named.error };
+
+  const table = () => client.from("message_attachments");
+  const capacity = await checkDraftCapacity(client, ownerId, now);
+  if (capacity.error) return capacity;
 
   const attachmentId = randomUUID();
   const storagePath = buildAttachmentStoragePath(ownerId, attachmentId, named.extension);
@@ -102,6 +124,7 @@ export async function saveDraftAttachment(
     extracted_text: extracted.text,
     truncated: extracted.truncated,
     page_count: extracted.pageCount,
+    read_by: preRead ? "vision" : "text",
   }).select(attachmentSummaryColumns).maybeSingle();
   if (schemaUnavailable(inserted.error)) {
     await removeDurable(client, storagePath);
