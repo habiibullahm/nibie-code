@@ -2,6 +2,8 @@
 
 Status: implemented scope on `main` at `88bd23b` (2026-10-10). This is a code inventory, not completed beta or real-model acceptance. See [Chat V1 beta acceptance](../engineering/CHAT_V1_BETA_ACCEPTANCE.md) for the outstanding quality and user-journey gates. Release through reviewed PRs to `main` using the [branching strategy](../engineering/BRANCHING_STRATEGY.md) and [release checklist](../releases/V1_RELEASE_CHECKLIST.md).
 
+For the current deployment procedure and rollout status, see the [release checklist](../releases/V1_RELEASE_CHECKLIST.md). The feature inventory below describes the historical baseline above.
+
 ## V1 feature set
 
 Implemented in this main baseline:
