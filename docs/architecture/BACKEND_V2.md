@@ -104,7 +104,7 @@ The client sends logical modes `Fast`, `Balanced`, and `High`. Server-side only,
 
 **Provider decision, 2026-12-05:** NibieRouter may serve the OpenAI-compatible route for production testing. Configure its key in `OPENAI_API_KEY`, its HTTPS endpoint in `OPENAI_BASE_URL`, and supported model IDs in `OPENAI_MODEL_BALANCED`, `OPENAI_MODEL_HIGH`, and `OPENAI_MODEL_VISION`. These variable names do not require an OpenAI-issued key. Vision uses the Balanced route and a model that accepts image inputs. Fast uses its own gateway variables and can also point to NibieRouter. Verify each mode and image reading on both production origins; a successful router API call alone does not verify the application flow. Free model availability can vary.
 
-On 2026-12-05, the Cloudflare production smoke on `7a186f5` passed for signed-in Balanced chat, persistence, and image transcription with a paid NibieRouter vision model. The test draft was deleted and its conversation archived. Vercel Balanced returned a provider authentication error after its configuration and redeploy; its application smoke remains open. Scanned PDFs and the other chat modes have not been verified by that smoke.
+On 2026-12-05, the owner chose a paid NibieRouter model for vision. Cloudflare production smoke on `7a186f5` passed for signed-in Balanced chat, persistence, and image transcription with that model. The test draft was deleted and its conversation archived. Vercel Balanced returned a provider authentication error after its configuration and redeploy; its application smoke remains open. Scanned PDFs and the other chat modes have not been verified by that smoke.
 
 ### Deployment and tests
 
