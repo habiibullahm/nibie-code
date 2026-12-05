@@ -205,6 +205,8 @@ local Docker Integration DB + RLS (when applicable)
 
 The Vercel Preview is responsible for the application production build for the proposed commit.
 
+The Cloudflare primary and Vercel fallback rollout is pending verification. Follow the [release checklist](../releases/V1_RELEASE_CHECKLIST.md) for the target deployment sequence and verify each deployment against the same production SHA.
+
 ## Production database migrations
 
 Production migrations are owned by the `Production DB Migration` GitHub Actions workflow, not by the Vercel build:
@@ -216,7 +218,7 @@ GitHub Actions: Production DB Migration (npm run db:migrate)
         ↓
 migration PASS
         ↓
-Vercel production deploy
+Vercel production deploy and operator-controlled Cloudflare deploy
 ```
 
 - The workflow runs on every push to `main` and on manual dispatch. Runs queue with Preview App DB Migration under `shared-app-db-migration`; they never overlap or cancel.

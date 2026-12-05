@@ -31,19 +31,21 @@ function branchName(value: string | undefined) {
   return branch;
 }
 
-function environmentName(env: Env): ReleaseEnvironment {
-  const vercel = env.VERCEL_ENV?.trim();
-  if (vercel === "production" || vercel === "preview" || vercel === "development") return vercel;
-  return "development";
+function validEnvironment(value: string | undefined): ReleaseEnvironment | null {
+  const name = value?.trim();
+  return name === "production" || name === "preview" || name === "development" ? name : null;
 }
 
-// Deployment identity is the Vercel git commit. package.json version is not a release id.
+function environmentName(env: Env): ReleaseEnvironment {
+  return validEnvironment(env.RELEASE_ENV) ?? validEnvironment(env.VERCEL_ENV) ?? "development";
+}
+
 export function readReleaseIdentity(env: Env = process.env): ReleaseIdentity {
-  const sha = commitSha(env.VERCEL_GIT_COMMIT_SHA) ?? LOCAL;
+  const sha = commitSha(env.RELEASE_GIT_COMMIT_SHA) ?? commitSha(env.VERCEL_GIT_COMMIT_SHA) ?? LOCAL;
   return {
     sha,
     shortSha: sha === LOCAL ? LOCAL : sha.slice(0, 7),
-    branch: branchName(env.VERCEL_GIT_COMMIT_REF) ?? LOCAL,
+    branch: branchName(env.RELEASE_GIT_COMMIT_REF) ?? branchName(env.VERCEL_GIT_COMMIT_REF) ?? LOCAL,
     environment: environmentName(env),
   };
 }

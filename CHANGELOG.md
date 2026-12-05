@@ -53,6 +53,7 @@ What's new in Nibie Chat.
 
 ### Changed
 
+- A fallback address for Nibie Chat is being prepared; its availability is pending verification.
 - Nibie Chat now lives at chat.nibie.app.
 - The product is now named Nibie Chat. The new name appears in the header, sidebar, page titles, docs, privacy, and changelog; Nibie is still the name of the assistant you talk to.
 
@@ -85,6 +86,7 @@ What's new in Nibie Chat.
 
 ### Security
 
+- Updates the application framework to address security issues.
 - Action audit records can no longer be forged from a signed-in browser session; only Nibie's server Action Runtime can write them.
 
 ### Fixed
