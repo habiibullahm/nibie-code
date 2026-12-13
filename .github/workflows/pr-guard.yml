@@ -14,6 +14,10 @@ concurrency:
   group: pr-guard-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+env:
+  # read:packages token for @habiibullahm/ui (@nibie/ui) on npm.pkg.github.com
+  NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
+
 jobs:
   branch-policy:
     name: Branch policy

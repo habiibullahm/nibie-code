@@ -26,6 +26,10 @@ concurrency:
   group: preview-smoke-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # read:packages token for @habiibullahm/ui (@nibie/ui) on npm.pkg.github.com
+  NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
+
 jobs:
   preview-smoke:
     name: Preview signed-in smoke

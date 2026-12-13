@@ -42,6 +42,10 @@ concurrency:
   group: shared-app-db-migration
   cancel-in-progress: false
 
+env:
+  # read:packages token for @habiibullahm/ui (@nibie/ui) on npm.pkg.github.com
+  NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
+
 jobs:
   migrate:
     name: Preview app DB migration
