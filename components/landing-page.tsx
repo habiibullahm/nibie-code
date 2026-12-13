@@ -1,6 +1,7 @@
 import { ArrowRight, ArrowUp, Clock, Folder, Gauge, Github, MessageSquare, Plus } from "lucide-react";
 import Link from "next/link";
 import { Brand, BrandMark } from "@/components/brand";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { createDemoConversations } from "@/lib/chat/demo-data";
 import { demoPath, githubRepoUrl } from "@/lib/routes";
@@ -127,13 +128,6 @@ export function LandingPage() {
         <Link className="landing-button" href={demoPath}>Try the demo <ArrowRight size={16} aria-hidden="true" /></Link>
       </section>
     </main>
-    <footer className="landing-footer landing-shell">
-      <p className="landing-footer-credit">Built by Muhammad Habiibullah · <a href={githubRepoUrl} target="_blank" rel="noopener noreferrer">Source on GitHub</a></p>
-      <nav aria-label="Footer">
-        <Link href="/docs">Docs</Link>
-        <Link href="/privacy">Privacy</Link>
-        <Link href="/changelog">Changelog</Link>
-      </nav>
-    </footer>
+    <SiteFooter />
   </div>;
 }

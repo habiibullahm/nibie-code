@@ -143,14 +143,16 @@ Use this fixed scale and nothing else:
 - Show a short, plausible conversation (one user turn, one Nibie turn). The mock is never wider than the content column.
 
 **Header (`SiteHeader`)**
-- Sticky, `--bg-app` at 88%, with a `--border-soft` bottom edge. Inner width follows the content column (§4).
-- Left side: `Brand` (logo mark and wordmark). Right side: nav links (14px, `--text-2`, hover `--text`), then a **Sign in** text link, then a sm **Try the demo** button.
-- The header button uses the **secondary** (outlined) style, so the hero's primary button stays the only accent button in the first viewport. The header button may switch to primary only on pages that have no hero CTA.
-- At ≤760px: show `Brand`, then the 44×44 menu toggle (`Menu`/`X` icons). The menu panel lists the links and a full-width primary button.
+- Proposed (2026-12-13, pending the owner's review): the header is the shared Nibie header from `@nibie/ui` (`components/site-header.tsx` wraps it). Its neutrals map to this file's tokens in `app/globals.css`, so it follows `data-theme`.
+- Sticky, opaque `--bg-app`, with a `--border-soft` bottom edge, 72px tall (`--header-height: 4.5rem`). Inner width follows the content column (§4).
+- Left side: the Nibie Chat lockup. Right side: nav links (14px, `--text-2`, hover `--text`) including **Sign in**, the Nibie Products button, then a sm **Try the demo** button.
+- The header button uses the **secondary** (outlined) style and is passed as an action, not as the shared primary CTA, so the hero's primary button stays the only accent button in the first viewport.
+- Below 1024px: the lockup, the Products button, and the 44×44 menu button. The menu is a native popover that lists the links and ends with a full-width primary button.
 
 **Footer**
-- Sits on the content column, with a `--border-soft` top border and 32px top / 48px bottom padding.
-- One line: **Built by Muhammad Habiibullah · Source on GitHub**. Put it in 14px `--text-4`, and make "Source on GitHub" a link in `--link`.
+- Proposed (2026-12-13, pending the owner's review): the shared Nibie footer from `@nibie/ui` (`components/site-footer.tsx`), on the `--bg-sidebar` surface with a `--border-soft` top border.
+- Chat's own columns come first (Product: Features, Docs, Changelog, Open Nibie Chat. Project: Privacy, Source on GitHub), then "More from Nibie" with the other products.
+- The bottom bar keeps **Built by Muhammad Habiibullah** and the copyright line, in `--text-3`.
 
 ## 7. Accessibility
 
