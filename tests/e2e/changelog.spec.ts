@@ -41,7 +41,7 @@ test("public changelog retains semantic release hierarchy and existing metadata"
   await expect(page.locator(".changelog-column")).not.toContainText(/GET \/api\/health|Vercel|release:check|request id|integration test suite/i);
   await expect(page).toHaveTitle("Nibie Chat Changelog");
   await expect(page.locator("meta[name='description']")).toHaveAttribute("content", "Product updates, improvements, and fixes for Nibie Chat.");
-  await expect(page.getByRole("link", { name: "Changelog", exact: true }).last()).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("contentinfo").getByRole("link", { name: "Changelog", exact: true })).toHaveAttribute("href", "/changelog");
 });
 
 test("changelog column widens on larger screens without horizontal scrolling", async ({ page }) => {

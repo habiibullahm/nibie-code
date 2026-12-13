@@ -7,7 +7,7 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
-    await page.getByRole("navigation", { name: "Footer", exact: true }).getByRole("link", { name: "Docs", exact: true }).click();
+    await page.getByRole("contentinfo").getByRole("link", { name: "Docs", exact: true }).click();
     await expect(page).toHaveURL(/\/docs$/);
     await expect(page).toHaveTitle("Docs · Nibie Chat");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Make yourself at home.");
@@ -33,9 +33,9 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     await expect(attachmentsHelp).toContainText("PDF");
     await expect(attachmentsHelp).toContainText("Images and scanned PDFs are not supported");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await page.getByRole("navigation", { name: "Footer", exact: true }).getByRole("link", { name: "Privacy", exact: true }).click();
+    await page.getByRole("contentinfo").getByRole("link", { name: "Privacy", exact: true }).click();
     await expect(page).toHaveURL(/\/privacy$/);
-    await page.getByRole("navigation", { name: "Footer", exact: true }).getByRole("link", { name: "Docs", exact: true }).click();
+    await page.getByRole("contentinfo").getByRole("link", { name: "Docs", exact: true }).click();
     await expect(page).toHaveURL(/\/docs$/);
     expect(errors).toEqual([]);
   });

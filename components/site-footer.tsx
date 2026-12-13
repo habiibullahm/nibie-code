@@ -1,6 +1,6 @@
 import { SiteFooter as NibieFooter } from "@nibie/ui";
 import { getProductName } from "@/lib/config/branding";
-import { chatPath, githubRepoUrl } from "@/lib/routes";
+import { githubRepoUrl } from "@/lib/routes";
 
 /*
  * The shared Nibie footer (@nibie/ui) with Chat's own columns first and the other Nibie products under them.
@@ -20,7 +20,6 @@ export function SiteFooter() {
           { label: "Features", href: "/#features" },
           { label: "Docs", href: "/docs" },
           { label: "Changelog", href: "/changelog" },
-          { label: `Open ${productName}`, href: chatPath },
         ],
       },
       {

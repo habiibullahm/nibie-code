@@ -78,7 +78,7 @@ test("landing controls are reachable from the keyboard", async ({ page }) => {
   const skip = page.getByRole("link", { name: "Skip to content" });
   await expect(skip).toBeFocused();
   await page.keyboard.press("Tab");
-  const brand = page.getByRole("link", { name: "Nibie Chat", exact: true });
+  const brand = page.getByRole("link", { name: "Nibie Chat, home", exact: true });
   await expect(brand).toBeFocused();
   const outline = await brand.evaluate((element) => getComputedStyle(element).outlineStyle);
   expect(outline).not.toBe("none");
