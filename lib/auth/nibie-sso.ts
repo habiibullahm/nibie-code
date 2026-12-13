@@ -87,8 +87,8 @@ export function sanitizeChatNext(raw: unknown): string {
   try {
     const parsed = new URL(raw, "https://example.invalid");
     if (parsed.origin !== "https://example.invalid") return "/chat";
-    // Treat bare `/` from edge default as the chat workspace landing route when appropriate.
-    if (parsed.pathname === "/" && !parsed.search && !parsed.hash) return "/chat";
+    // Treat bare `/` from edge default as the chat workspace landing route while preserving query/hash.
+    if (parsed.pathname === "/") return `/chat${parsed.search}${parsed.hash}`;
     return `${parsed.pathname}${parsed.search}${parsed.hash}`;
   } catch {
     return "/chat";

@@ -12,7 +12,8 @@
   // Public, non-secret runtime values only. NEXT_PUBLIC_* are inlined at build time (see README). Secrets use `wrangler secret put`.
   "vars": {
     "NEXT_PUBLIC_APP_URL": "https://chat.nibie.app",
-    "NEXT_PUBLIC_APP_NAME": "Nibie Chat"
+    "NEXT_PUBLIC_APP_NAME": "Nibie Chat",
+    "NIBIE_SSO_ENABLED": "true"
   },
   // Keep in sync with cloudflare/cron.ts. Times are UTC.
   "triggers": { "crons": ["15 3 * * *"] }

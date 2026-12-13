@@ -14,6 +14,7 @@ const SECRET = "chat-unit-test-shared-secret-32c";
 describe("nibie-code SSO ticket exchange", () => {
   it("sanitizes relative next paths and defaults bare slash to /chat", () => {
     expect(sanitizeChatNext("/")).toBe("/chat");
+    expect(sanitizeChatNext("/?utm_source=router_dashboard")).toBe("/chat?utm_source=router_dashboard");
     expect(sanitizeChatNext("/chat?room=abc")).toBe("/chat?room=abc");
     expect(sanitizeChatNext("https://evil.com")).toBe("/chat");
     expect(sanitizeChatNext("//evil.com")).toBe("/chat");
@@ -83,7 +84,7 @@ describe("nibie-code SSO ticket exchange", () => {
       nowSec: now + 5,
     });
 
-    expect(ok).toEqual({ ok: true, status: 200, next: "/?utm_source=router_dashboard" });
+    expect(ok).toEqual({ ok: true, status: 200, next: "/chat?utm_source=router_dashboard" });
     expect(createUser).toHaveBeenCalledOnce();
     expect(updateUserById).toHaveBeenCalledWith("sb-user-1", { app_metadata: { router_user_id: "router-99" } });
     expect(verifyOtp).toHaveBeenCalledWith({ type: "magiclink", token_hash: "hash-tok-1" });
