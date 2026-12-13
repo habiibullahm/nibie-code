@@ -53,6 +53,7 @@ What's new in Nibie Chat.
 
 ### Changed
 
+- The home, Docs, Changelog, and Privacy pages now share the Nibie header and footer: a Products button opens the other Nibie products, and the footer lists them under More from Nibie.
 - A fallback address for Nibie Chat is being prepared; its availability is pending verification.
 - Nibie Chat now lives at chat.nibie.app.
 - The product is now named Nibie Chat. The new name appears in the header, sidebar, page titles, docs, privacy, and changelog; Nibie is still the name of the assistant you talk to.
