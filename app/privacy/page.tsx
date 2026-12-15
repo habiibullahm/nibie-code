@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Brand } from "@/components/brand";
 import { getProductName } from "@/lib/config/branding";
 import { absolutePublicUrl, publicShareImage } from "@/lib/config/public-metadata";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { chatPath } from "@/lib/routes";
 import "../landing.css";
 
 const description = "How Nibie handles your account, saved preferences, and conversations.";
@@ -73,18 +71,6 @@ export default function PrivacyPage() {
       </ul>
       <p>These actions are in Settings after you sign in.</p>
     </main>
-    <footer className="landing-footer landing-shell">
-      <div className="landing-footer-brand">
-        <Brand />
-        <p>Personal AI workspace.</p>
-      </div>
-      <nav aria-label="Footer">
-        <Link href="/#product">Product</Link>
-        <Link href="/privacy" aria-current="page">Privacy</Link>
-        <Link href="/docs">Docs</Link>
-        <Link href={chatPath}>Open {getProductName()}</Link>
-      </nav>
-      <p className="landing-footer-meta">© 2026 {getProductName()}</p>
-    </footer>
+    <SiteFooter />
   </div>;
 }

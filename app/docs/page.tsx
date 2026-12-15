@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight, BookOpen } from "lucide-react";
-import { Brand } from "@/components/brand";
 import { absolutePublicUrl, publicShareImage } from "@/lib/config/public-metadata";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { getProductName } from "@/lib/config/branding";
 import { chatPath } from "@/lib/routes";
@@ -198,15 +198,6 @@ export default function DocsPage() {
         <div className="docs-end"><p>A question is a good place to start.</p><Link className="landing-button" href={chatPath}>Start a conversation <ArrowUpRight size={16} aria-hidden="true" /></Link></div>
       </main>
     </div>
-    <footer className="landing-footer landing-shell">
-      <div className="landing-footer-brand"><Brand /><p>Personal AI workspace.</p></div>
-      <nav aria-label="Footer">
-        <Link href="/#product">Product</Link>
-        <Link href="/docs" aria-current="page">Docs</Link>
-        <Link href="/privacy">Privacy</Link>
-        <Link href={chatPath}>Open {getProductName()}</Link>
-      </nav>
-      <p className="landing-footer-meta">© 2026 {getProductName()}</p>
-    </footer>
+    <SiteFooter />
   </div>;
 }

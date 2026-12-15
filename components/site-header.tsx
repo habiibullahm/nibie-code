@@ -1,52 +1,32 @@
-"use client";
-
-import { useEffect, useId, useRef, useState } from "react";
-import { Menu, X } from "lucide-react";
 import Link from "next/link";
-import { Brand } from "@/components/brand";
+import { SiteHeader as NibieHeader } from "@nibie/ui";
 import { demoPath, githubRepoUrl } from "@/lib/routes";
 
+/*
+ * The shared Nibie header (@nibie/ui) with Chat's own links. The Products panel and the phone menu are native
+ * popovers, so this is a server component now and the old menu state and listeners are gone.
+ *
+ * DESIGN.md §6: the header's Try the demo stays the outlined secondary button, so the hero keeps the only accent
+ * button in the first viewport. That is why it goes in `actions` and not in the shared `cta`, which is always
+ * primary. The phone menu still ends with the full-width primary button, as before.
+ */
 export function SiteHeader({ currentPage }: { currentPage?: "docs" | "privacy" }) {
-  const [open, setOpen] = useState(false);
-  const navigationId = useId();
-  const headerRef = useRef<HTMLElement>(null);
-  const toggleRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    function dismiss(event: PointerEvent) {
-      if (!headerRef.current?.contains(event.target as Node)) setOpen(false);
-    }
-    function escape(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setOpen(false);
-        toggleRef.current?.focus();
-      }
-    }
-    document.addEventListener("pointerdown", dismiss);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", dismiss);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [open]);
-
-  return <header ref={headerRef} className="landing-header">
-    <nav className="landing-nav site-nav" aria-label="Primary">
-      <Brand href="/" />
-      <button ref={toggleRef} className="site-menu-toggle" type="button" aria-label={open ? "Close navigation menu" : "Open navigation menu"}
-        aria-expanded={open} aria-controls={navigationId} onClick={() => setOpen((value) => !value)}>
-        {open ? <X size={21} aria-hidden="true" /> : <Menu size={21} aria-hidden="true" />}
-      </button>
-      <div id={navigationId} className={`landing-nav-links site-nav-links${open ? " is-open" : ""}`} onClick={() => setOpen(false)}>
-        <Link href="/#features">Features</Link>
-        <Link href="/#how-its-built">How it&apos;s built</Link>
-        <Link href="/docs" aria-current={currentPage === "docs" ? "page" : undefined}>Docs</Link>
-        <a href={githubRepoUrl} target="_blank" rel="noopener noreferrer">GitHub</a>
-        <Link href="/login">Sign in</Link>
-        <Link className="landing-button site-mobile-action" href={demoPath}>Try the demo</Link>
-      </div>
+  return <NibieHeader
+    locale="en"
+    product="chat"
+    homeHref="/"
+    navLabel="Primary"
+    collapseAt="lg"
+    nav={[
+      { label: "Features", href: "/#features" },
+      { label: "How it's built", href: "/#how-its-built" },
+      { label: "Docs", href: "/docs", current: currentPage === "docs" },
+      { label: "GitHub", href: githubRepoUrl },
+      { label: "Sign in", href: "/login" },
+    ]}
+    actions={<div className="hidden lg:block">
       <Link className="landing-button landing-button-secondary landing-button-sm" href={demoPath}>Try the demo</Link>
-    </nav>
-  </header>;
+    </div>}
+    menuExtra={<Link className="landing-button" href={demoPath}>Try the demo</Link>}
+  />;
 }

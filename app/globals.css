@@ -1,4 +1,13 @@
 @import "tailwindcss";
+/* Shared Nibie chrome (@nibie/ui): tokens and the header/footer rules only. base.css is left out because Chat keeps
+   its own body, fonts, and focus style; the neutral tokens are mapped to Chat's variables at the end of this file. */
+@import "@nibie/ui/css/tokens.css";
+@import "@nibie/ui/css/components.css";
+@source "../node_modules/@nibie/ui/dist";
+
+/* The shared header is 72px tall, the same as the old landing header (16px + 40px button + 16px), so the skip link
+   (top: 72px) and the section scroll margins (84px) stay right. */
+:root { --header-height: 4.5rem; }
 
 /*
  * Theme tokens. Dark is the default experience; light is selected with data-theme="light" (see lib/theme.ts and the
@@ -1405,4 +1414,33 @@ a.message-source-title:hover { text-decoration: underline; text-decoration-thick
   .workbench-panel .workbench-mode button { min-height: 32px; padding: 0 12px; font-size: 12px; }
   .workbench-ai-mobile-actions { display: flex; }
   .workbench-ai-actions { display: none; }
+}
+
+/*
+ * @nibie/ui neutrals mapped to Chat's own tokens, so the shared header and footer follow data-theme like the rest of
+ * the app. The footer band uses the sidebar surface, not graphite, because Chat's light theme has no dark band.
+ */
+@theme inline {
+  --color-ivory: var(--bg-app);
+  --color-ivory-raised: var(--bg-raised);
+  --color-sand: var(--hover);
+  --color-line: var(--border-soft);
+  --color-line-strong: var(--border-strong);
+  --color-ink: var(--text);
+  --color-ink-2: var(--text-2);
+  --color-ink-3: var(--text-3);
+  --color-graphite: var(--bg-sidebar);
+  --color-graphite-raised: var(--bg-raised);
+  --color-graphite-line: var(--border);
+  --color-paper: var(--text);
+  --color-paper-2: var(--text-3);
+  --color-focus: var(--focus);
+  --color-focus-graphite: var(--focus);
+}
+
+/* Chat keeps its terracotta primary (DESIGN.md §2, accent rule) in both themes instead of the shared Chat purple. */
+[data-product="chat"] {
+  --color-brand: var(--landing-primary);
+  --color-brand-hover: var(--landing-primary-hover);
+  --color-on-brand: var(--landing-primary-fg);
 }

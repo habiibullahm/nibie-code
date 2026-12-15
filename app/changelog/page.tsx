@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Brand } from "@/components/brand";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { getProductName, getWordmark } from "@/lib/config/branding";
 import { absolutePublicUrl, publicShareImage } from "@/lib/config/public-metadata";
 import { loadChangelog } from "@/lib/changelog-source";
-import { chatPath } from "@/lib/routes";
 import "../landing.css";
 import "./changelog.css";
 
@@ -96,19 +94,6 @@ export default function ChangelogPage() {
         </article>;
       })}
     </main>
-    <footer className="landing-footer landing-shell">
-      <div className="landing-footer-brand">
-        <Brand />
-        <p>Personal AI workspace.</p>
-      </div>
-      <nav aria-label="Footer">
-        <Link href="/#product">Product</Link>
-        <Link href="/docs">Docs</Link>
-        <Link href="/privacy">Privacy</Link>
-        <Link href="/changelog" aria-current="page">Changelog</Link>
-        <Link href={chatPath}>Open {getProductName()}</Link>
-      </nav>
-      <p className="landing-footer-meta">© 2026 {getProductName()}</p>
-    </footer>
+    <SiteFooter />
   </div>;
 }
