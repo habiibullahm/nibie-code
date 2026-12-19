@@ -4,7 +4,7 @@ A release is done only when code is on `main`, production is Ready, signed-in sm
 
 Run this against a frozen release-candidate SHA from a reviewed PR targeting `main`.
 
-**Target rollout, pending production verification:** Cloudflare Worker `nibie-chat` serves `https://chat.nibie.app` as primary; Vercel `https://nibie-ai.vercel.app` remains a synchronized fallback. Do not treat this target as live until both deployments and signed-in smoke are verified.
+**Production:** Cloudflare Worker `nibie-chat` serves `https://chat.nibie.app` as the only production target. The former Vercel fallback is retired.
 
 Application code that needs a new database schema must not receive production traffic before that migration is applied.
 
@@ -33,8 +33,8 @@ The frozen SHA wins. Inventory the journal in that SHA. Do not copy filenames fr
 
 ## DATABASE
 
-6. Production migrations run in the **Production DB Migration** GitHub Actions workflow (`.github/workflows/production-db-migration.yml`), not in either application build. It runs `npm run db:migrate` on every push to `main` (and on manual dispatch) using the `POSTGRES_URL_NON_POOLING` secret of the GitHub `production` environment, exposed to Drizzle as `DATABASE_URL`. Do not point `TEST_DATABASE_URL` at production. Do not use the migration connection for user-data requests. PRs that change `drizzle/**` run **Preview App DB Migration** against the same shared database (Preview and Production share Supabase today) only after explicit approval: PR label `allow-shared-db-migrate` or `workflow_dispatch`, plus an additive-SQL gate. Both workflows share concurrency group `shared-app-db-migration`. Keep required reviewers enabled on the GitHub `production` environment.
-7. Wait for the workflow to PASS for the release commit. Migrations apply in journal order and stop on the first failure. Vercel Deployment Checks must require the `Production DB migration` check. The Cloudflare deploy operator must separately verify the migration passed before deploying; this Vercel check does not gate Cloudflare. Re-run the workflow after fixing a failure; do not run `db:migrate` by hand against production.
+6. Production migrations run in the **Production DB Migration** GitHub Actions workflow (`.github/workflows/production-db-migration.yml`), not in the Cloudflare deploy build. It runs `npm run db:migrate` on every push to `main` (and on manual dispatch) using the `POSTGRES_URL_NON_POOLING` secret of the GitHub `production` environment, exposed to Drizzle as `DATABASE_URL`. Do not point `TEST_DATABASE_URL` at production. Do not use the migration connection for user-data requests. PRs that change `drizzle/**` run **Preview App DB Migration** against the same shared database (Preview and Production share Supabase today) only after explicit approval: PR label `allow-shared-db-migrate` or `workflow_dispatch`, plus an additive-SQL gate. Both workflows share concurrency group `shared-app-db-migration`. Keep required reviewers enabled on the GitHub `production` environment.
+7. Wait for the workflow to PASS for the release commit. Migrations apply in journal order and stop on the first failure. The Cloudflare deploy operator must verify the migration passed before deploying the Worker. Re-run the workflow after fixing a failure; do not run `db:migrate` by hand against production.
 8. Verify RLS and constraints for every new or changed table: owner policies enabled, unexpected cross-owner reads fail, and the journal version matches the applied files. Record PASS or FAIL per filename.
 
 Example record, filled from the real inventory, not from memory of a future feature:
@@ -54,15 +54,15 @@ gh pr view <PR_NUMBER> --json headRefOid,baseRefName,mergeCommit
 
 If the PR head changed or targets another branch, stop and re-review that exact head. Follow `docs/engineering/BRANCHING_STRATEGY.md`; a permanent staging branch is not part of this workflow.
 
-10. Wait for the Production DB Migration workflow on `PRODUCTION_SHA` to pass before either app receives traffic. Verify Vercel production for that SHA is READY; its configured region is `icn1` (`vercel.json`).
-11. Run `git fetch origin`, then confirm the clean checkout is on `main` and `HEAD`, the freshly fetched `origin/main`, and reviewed `PRODUCTION_SHA` match. The helper checks this again after the build; it does not fetch or merge. With `NEXT_PUBLIC_SUPABASE_URL` and either `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` or `NEXT_PUBLIC_SUPABASE_ANON_KEY` available to the build, run `npm run cf:deploy:production`. The helper sets the Cloudflare public origin, records `RELEASE_GIT_COMMIT_SHA`, `RELEASE_GIT_COMMIT_REF`, and `RELEASE_ENV`, and preserves existing Worker variables and secrets. Verify Worker `nibie-chat`, its `chat.nibie.app` route, and deployment metadata. Record both deployment identities and confirm both serve the intended release.
+10. Wait for the Production DB Migration workflow on `PRODUCTION_SHA` to pass. Do not deploy while it is running or failed.
+11. Run `git fetch origin`, then confirm the clean checkout is on `main` and `HEAD`, the freshly fetched `origin/main`, and reviewed `PRODUCTION_SHA` match. The helper checks this again after the build; it does not fetch or merge. With `NEXT_PUBLIC_SUPABASE_URL` and either `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` or `NEXT_PUBLIC_SUPABASE_ANON_KEY` available to the build, run `npm run cf:deploy:production`. The helper sets the Cloudflare public origin, records `RELEASE_GIT_COMMIT_SHA`, `RELEASE_GIT_COMMIT_REF`, and `RELEASE_ENV`, and preserves existing Worker variables and secrets. Verify Worker `nibie-chat`, its `chat.nibie.app` route, and deployment metadata, then record the Worker deployment identity.
 
-Set `NEXT_PUBLIC_APP_URL` at build time to `https://chat.nibie.app` for Cloudflare and `https://nibie-ai.vercel.app` for the Vercel fallback. Configure the matching runtime value on each platform. Configure required server secrets, including `OPENAI_API_KEY`, independently on each platform; validate the provider credential before deploying and never put its value in release records. The Worker also needs its configured `ASSETS` binding and `CRON_SECRET` and `SUPABASE_SERVICE_ROLE_KEY` for scheduled cleanup. In Supabase Auth, set the Site URL to the primary origin and allow both `https://chat.nibie.app/auth/callback` and `https://nibie-ai.vercel.app/auth/callback`. Verify email and Google auth on each origin.
+Set `NEXT_PUBLIC_APP_URL` at build time to `https://chat.nibie.app`. Configure required Worker secrets, including `OPENAI_API_KEY`, and validate the provider credential before deploying; never put its value in release records. The Worker also needs its configured `ASSETS` binding and `CRON_SECRET` and `SUPABASE_SERVICE_ROLE_KEY` for scheduled cleanup. In Supabase Auth, set the Site URL to `https://chat.nibie.app` and allow `https://chat.nibie.app/auth/callback`; remove the retired Vercel callback if present. Verify email and Google auth on `https://chat.nibie.app`.
 
 ## POST-DEPLOY
 
-12. Verify the production release SHA on both origins. `GET /api/health` returns `status`, `release` (first 7 characters of the deployed commit), and `environment`. It must not return secrets, the database URL, or a branch. Compare `release` with `git rev-parse --short=7 PRODUCTION_SHA`.
-13. Run production smoke tests on both origins, including signed-in image upload and read when that capability is in the release. Record N/A for capabilities that are not in this release.
+12. Verify the production release SHA. `GET /api/health` returns `status`, `release` (first 7 characters of the deployed commit), and `environment`. It must not return secrets, the database URL, or a branch. Compare `release` with `git rev-parse --short=7 PRODUCTION_SHA`.
+13. Run production smoke tests on `https://chat.nibie.app`, including signed-in image upload and read when that capability is in the release. Record N/A for capabilities that are not in this release.
 
 | Check | Pass condition |
 | --- | --- |
@@ -124,11 +124,11 @@ After tag:
 - Watch provider `stage` `provider` separately from context and persist failures.
 - Preview logs are not production logs. Filter `environment` `production` versus `preview`.
 
-No alert sink is configured in this repository. A human reads the Cloudflare Worker and Vercel log streams for the deployment SHA after the first production hour.
+No alert sink is configured in this repository. A human reads the Cloudflare Worker logs for the deployment SHA after the first production hour.
 
 ## ROLLBACK
 
-Application rollback: restore the previous known compatible Worker deployment using Cloudflare deployment controls, and verify `https://chat.nibie.app/api/health` and signed-in smoke. The Vercel fallback remains at `https://nibie-ai.vercel.app`; verify its deployed SHA and signed-in smoke before directing users there; this is a manual fallback, not automatic failover. If rolling back Vercel, promote a previous READY deployment. Every rollback target must be compatible with the current production schema.
+Application rollback: restore the previous known compatible Worker deployment using Cloudflare deployment controls, and verify `https://chat.nibie.app/api/health` and signed-in smoke. Every rollback target must be compatible with the current production schema.
 
 Database rollback: do not run down migrations unless that down path was designed and tested for production data. Prefer a forward migration. If the new schema is already applied, only roll the application back to a build that still runs on that schema.
 

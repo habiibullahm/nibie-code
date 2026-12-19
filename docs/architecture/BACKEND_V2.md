@@ -23,7 +23,7 @@ The first milestone is a foundation beside the current app. It adds no productio
 
 - Migrating an existing feature in the foundation milestone.
 - Moving the Next.js tree into `apps/web`, or enabling npm workspaces.
-- Changing production behavior, Vercel config, Drizzle migrations, or RLS policies.
+- Changing production behavior, Cloudflare deployment config, Drizzle migrations, or RLS policies.
 - Existing chat behavior remains unchanged during the foundation milestone. Branding, Settings behavior, and AI streaming stay unchanged.
 - Putting `service_role` or `DATABASE_URL` on the API process.
 - Choosing a Fastify host vendor. That choice waits until the preferences cutover.
@@ -104,7 +104,7 @@ The client sends logical modes `Fast`, `Balanced`, and `High`. Server-side only,
 
 ### Deployment and tests
 
-[`vercel.json`](../../vercel.json) sets `regions` to `icn1` (Seoul). [`next.config.ts`](../../next.config.ts) is empty. Unit tests import Next handlers directly. Integration tests hit a loopback database named `general_ai_workspace_test`. Playwright covers the browser. Nothing uses Fastify `inject()`.
+[`wrangler.jsonc`](../../wrangler.jsonc) deploys Cloudflare Worker `nibie-chat` on `chat.nibie.app` with smart placement; Vercel is retired. [`next.config.ts`](../../next.config.ts) is empty. Unit tests import Next handlers directly. Integration tests hit a loopback database named `general_ai_workspace_test`. Playwright covers the browser. Nothing uses Fastify `inject()`.
 
 ## 3. Target architecture
 
@@ -114,7 +114,7 @@ Fastify is the dedicated API. Next.js remains the UI and the session owner. Duri
 Browser
   │
   ▼
-Next.js (Vercel icn1)
+Next.js (Cloudflare Worker nibie-chat)
   ├─ UI, Settings, branding, auth cookies, /auth/callback
   ├─ Unmigrated server actions and /api/chat
   └─ Later: same-origin proxy for a cut-over /v1 route
@@ -137,7 +137,7 @@ Provider model ids stay server-side. The logical Fast / Balanced / Reasoning voc
 
 ### Foundation layout
 
-The Next.js app stays at the repository root. The foundation adds two independent packages, each with its own lockfile. Root [`package.json`](../../package.json) does not gain a `workspaces` field, so the Vercel install and the Next.js dependency tree stay as they are.
+The Next.js app stays at the repository root. The foundation adds two independent packages, each with its own lockfile. Root [`package.json`](../../package.json) does not gain a `workspaces` field, so the root install and the Next.js dependency tree stay as they are.
 
 ```text
 nibie-code/                         # Next.js app, unchanged location
@@ -381,14 +381,14 @@ The host in section 16 must support long-lived responses. A platform that buffer
 
 | Process | Host in the foundation | Region |
 | --- | --- | --- |
-| Next.js | Vercel, unchanged | `icn1` (Seoul), from [`vercel.json`](../../vercel.json) |
+| Next.js | Cloudflare Worker `nibie-chat` | Global edge with smart placement near Supabase, from [`wrangler.jsonc`](../../wrangler.jsonc) |
 | Fastify | Local and CI only | Same region when it is later deployed: Seoul / `ap-northeast-2` |
 | Supabase | Existing project | Fastify and Next.js stay in that project's region |
 | Drizzle migrator | Operator or CI | Uses `DATABASE_URL`, not the API process |
 
-Fastify is a long-running Node process because the last migration is an unbuffered 180 second stream. Serverless buffering is a poor fit for that route. The vendor stays undecided until the preferences cutover. The region requirement is already decided: colocate Fastify with Vercel `icn1` and the Supabase project so preference and chat latency stay close to today's in-region path.
+Fastify is a long-running Node process because the last migration is an unbuffered 180 second stream. Serverless buffering is a poor fit for that route. The vendor stays undecided until the preferences cutover. The region requirement is already decided: colocate Fastify with the Cloudflare Worker and the Supabase project so preference and chat latency stay close to today's path.
 
-The foundation does not add a Vercel rewrite, a DNS name, or a public URL. Production traffic stays on Next.js route handlers and server actions.
+The foundation does not add a Cloudflare route, a DNS name, or a public URL. Production traffic stays on Next.js route handlers and server actions.
 
 ## 17. Testing strategy using Fastify inject()
 
@@ -501,8 +501,8 @@ The foundation is done when all of the following are true. The implementation sa
 - CORS stays closed unless `APP_ORIGINS` is set. A foreign `Origin` is rejected.
 - `inject()` tests in section 17 pass.
 - Root Next.js `npm run typecheck` and `npm test` still pass. Root `tsconfig.json` excludes `apps` and `packages`.
-- [`vercel.json`](../../vercel.json), [`proxy.ts`](../../proxy.ts), route handlers, and server actions are unchanged.
-- No browser code and no Vercel rewrite call the Fastify process.
+- [`proxy.ts`](../../proxy.ts), route handlers, and server actions are unchanged.
+- No browser code and no Cloudflare route calls the Fastify process.
 - No Drizzle migration and no RLS change ships with the foundation.
 - Existing chat behavior remains unchanged during the foundation milestone. Branding and Settings behavior are unchanged.
 
@@ -558,7 +558,6 @@ Touched only so the Next.js typecheck ignores the new trees, and so operators ca
 - `lib/`
 - `drizzle/`
 - `proxy.ts`
-- `vercel.json`
 - `next.config.ts`
 - `drizzle.config.ts`
 - `package.json` (no workspaces field)

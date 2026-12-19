@@ -42,11 +42,11 @@ Nibie PR standard
 | `npm test` (unit) | NOT RUN |
 | `npm run test:integration` (DB/RLS) | N/A (explain) |
 | `npm run test:e2e` (desktop/mobile) | N/A (explain) |
-| `npm run build` / Vercel Preview build | NOT RUN |
+| `npm run build` / `npm run cf:build` | NOT RUN |
 | `npm run release:check` | NOT RUN |
-| `npm run test:qa:preview` (signed-in, exact HEAD) | N/A (explain) |
+| `npm run test:qa:smoke` (signed-in, explicit target) | N/A (explain) |
 
-**Preview URL:** ... / N/A
+**Preview / target URL:** ... / N/A
 
 **Verified HEAD SHA:** ... / N/A
 

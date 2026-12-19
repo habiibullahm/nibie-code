@@ -4,7 +4,7 @@ Nibie uses lightweight trunk-based development:
 
 - `main` is the production branch and must stay deployable.
 - Normal work happens on short-lived branches.
-- Every pull request gets a Vercel Preview deployment.
+- Pull requests run PR Guard checks and can be tested locally with `npm run cf:preview`.
 - There is no permanent `develop` or `staging` branch.
 - `release/*` branches are temporary and only used when a larger release needs a coordinated integration/freeze window.
 
@@ -64,8 +64,8 @@ main
           ├── develop
           ├── local checks
           ├── pull request
-          ├── Vercel Preview
           ├── PR Guard
+          ├── local Cloudflare preview when runtime QA is needed
           └── squash merge → main → production
 ```
 
@@ -73,13 +73,13 @@ Normal feature/fix/refactor branches target `main` unless a temporary release br
 
 ## Pull request preview flow
 
-A Vercel Preview is the staging environment for a pull request.
+Vercel Preview deployments are retired. Use the local Cloudflare Worker preview (`npm run cf:build` then `npm run cf:preview`) as the staging environment for a pull request.
 
 Do not create a permanent staging branch just to obtain a staging deployment.
 
-Today, Vercel Preview and Production share the same Supabase project (`NEXT_PUBLIC_SUPABASE_URL` / `DATABASE_URL` on both targets). The GitHub check named **Supabase Preview** is skipped: this repo migrates with Drizzle under `drizzle/`, not `supabase/migrations`, and Supabase branching is not the source of truth.
+Local preview and Production share the same Supabase project (`NEXT_PUBLIC_SUPABASE_URL` / `DATABASE_URL` on both targets). The GitHub check named **Supabase Preview** is skipped: this repo migrates with Drizzle under `drizzle/`, not `supabase/migrations`, and Supabase branching is not the source of truth.
 
-When a PR adds or changes `drizzle/**`, the **Preview App DB Migration** workflow (`.github/workflows/preview-app-db-migration.yml`) can apply those additive migrations to the shared app database before merge so Preview can exercise new tables. It uses the same `POSTGRES_URL_NON_POOLING` secret and the same concurrency group as Production DB Migration. PR Guard’s **Integration DB + RLS** job only migrates a local Docker Postgres for tests — it does not touch the Preview app DB.
+When a PR adds or changes `drizzle/**`, the **Preview App DB Migration** workflow (`.github/workflows/preview-app-db-migration.yml`) can apply those additive migrations to the shared app database before merge so a local preview can exercise new tables. It uses the same `POSTGRES_URL_NON_POOLING` secret and the same concurrency group as Production DB Migration. PR Guard’s **Integration DB + RLS** job only migrates a local Docker Postgres for tests — it does not touch the shared app DB.
 
 Shared DB writes from that workflow are **not** silent. After reviewing the SQL, a reviewer must either add the PR label `allow-shared-db-migrate` or run the workflow via `workflow_dispatch`. The job also refuses non-additive SQL (DROP TABLE/COLUMN, TRUNCATE, DELETE FROM, etc.). Prefer enabling required reviewers on the GitHub `production` environment as a second gate. Preview isolation was explicitly excluded from the October 11 architecture delivery; PR #112 was closed. A future separate isolation decision may change this topology.
 
@@ -87,8 +87,8 @@ Before merge:
 
 1. PR Guard must pass (including Integration DB + RLS when that job runs).
 2. When the PR touches `drizzle/**`, Preview App DB Migration must pass (additive check always; shared DB apply only after `allow-shared-db-migrate` or `workflow_dispatch`).
-3. Vercel Preview must build successfully.
-4. Smoke-test changed user flows on the Preview when UI/runtime behavior changed (`npm run test:qa:preview` for exact-HEAD acceptance).
+3. The Cloudflare bundle must build successfully (`npm run cf:build`).
+4. Smoke-test changed user flows on a local Cloudflare preview or explicit signed-in target when UI/runtime behavior changed (`npm run test:qa:smoke` with `E2E_BASE_URL`).
 5. Run additional integration/E2E checks when the change requires them.
 6. Squash merge the PR.
 7. Delete the merged source branch.
@@ -128,7 +128,7 @@ When the candidate is ready:
 
 1. Stop adding unrelated features.
 2. Run release checks and relevant E2E/integration suites.
-3. Verify the Vercel Preview for `release/vX.Y.Z`.
+3. Verify `npm run cf:build` and the local Cloudflare preview for `release/vX.Y.Z`.
 4. Open one PR from `release/vX.Y.Z` to `main`.
 5. Merge to `main` after final acceptance.
 6. Tag the resulting `main` commit, for example `v1.1.0`.
@@ -145,7 +145,7 @@ main
   └── hotfix/auth-production
           ├── focused fix
           ├── PR Guard
-          ├── Vercel Preview / smoke test
+          ├── local Cloudflare preview / smoke test
           └── squash merge → main
 ```
 
@@ -203,13 +203,13 @@ independent Fastify and contracts clean install/typecheck/build/tests
 local Docker Integration DB + RLS (when applicable)
 ```
 
-The Vercel Preview is responsible for the application production build for the proposed commit.
+The Cloudflare build (`npm run cf:build`) is responsible for the application production bundle for the proposed commit.
 
-The Cloudflare primary and Vercel fallback rollout is pending verification. Follow the [release checklist](../releases/V1_RELEASE_CHECKLIST.md) for the target deployment sequence and verify each deployment against the same production SHA.
+Cloudflare Worker `nibie-chat` is the only production target. Follow the [release checklist](../releases/V1_RELEASE_CHECKLIST.md) for the deployment sequence and verify the deployed Worker against the production SHA.
 
 ## Production database migrations
 
-Production migrations are owned by the `Production DB Migration` GitHub Actions workflow, not by the Vercel build:
+Production migrations are owned by the `Production DB Migration` GitHub Actions workflow, not by the Cloudflare deploy:
 
 ```text
 merge/push to main
@@ -218,13 +218,13 @@ GitHub Actions: Production DB Migration (npm run db:migrate)
         ↓
 migration PASS
         ↓
-Vercel production deploy and operator-controlled Cloudflare deploy
+operator-controlled Cloudflare deploy (npm run cf:deploy:production)
 ```
 
 - The workflow runs on every push to `main` and on manual dispatch. Runs queue with Preview App DB Migration under `shared-app-db-migration`; they never overlap or cancel.
 - It reads `POSTGRES_URL_NON_POOLING` from the GitHub `production` environment and passes it to Drizzle as `DATABASE_URL`.
-- Vercel runs the default `npm run build` only. Its Deployment Checks require the `Production DB migration` check before promoting to production.
-- Migrations must stay additive and backward compatible: Preview may apply them before merge (shared DB), and the previous app version must keep serving until promotion.
+- The Cloudflare deploy helper builds and deploys the Worker only; it does not run `db:migrate`. The operator must verify the `Production DB migration` check passed before deploying.
+- Migrations must stay additive and backward compatible: the PR preview migration workflow may apply them before merge (shared DB), and the previous app version must keep serving until promotion.
 
 Run heavier suites when relevant:
 

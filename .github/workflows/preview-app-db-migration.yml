@@ -1,6 +1,6 @@
 name: Preview App DB Migration
 
-# INTERIM: Preview and Production Vercel targets share one Supabase/Postgres today.
+# INTERIM: Local preview and Production targets share one Supabase/Postgres today.
 # Prefer an isolated Preview database. Until that exists, this job may apply only
 # strictly additive Drizzle migrations (gated below) under the `production`
 # environment — enable required reviewers on that environment as a second gate.
@@ -14,7 +14,7 @@ name: Preview App DB Migration
 #
 # Not the PR Guard "Integration DB + RLS" job (local Docker only).
 # Not Supabase GitHub "Preview" branching (skipped here; migrations live in drizzle/).
-# Vercel must not run db:migrate in the build.
+# Neither the Cloudflare deploy helper nor a preview build runs db:migrate.
 #
 # Long-term: remove PR writes to production; apply schema only via
 # Production DB Migration on main once Preview has its own database.
@@ -137,7 +137,7 @@ jobs:
 
           if [[ -z "$POSTGRES_URL_NON_POOLING" ]]; then
             echo "::error::Secret POSTGRES_URL_NON_POOLING is not set on the 'production' environment."
-            echo "::error::Preview Vercel uses the shared app DB; this workflow cannot apply PR migrations without it."
+            echo "::error::Preview and production share the app DB; this workflow cannot apply PR migrations without it."
             exit 1
           fi
 

@@ -1,4 +1,0 @@
-{
-  "regions": ["icn1"],
-  "crons": [{ "path": "/api/cron/purge-temporary-chats", "schedule": "15 3 * * *" }]
-}
