@@ -1,6 +1,6 @@
 # Observability
 
-Nibie writes one JSON object per server log line. Vercel stores that line. There is no separate log vendor in this repository.
+Nibie writes one JSON object per server log line. Cloudflare Worker observability (`nibie-chat`, enabled in `wrangler.jsonc`) stores that line. There is no separate log vendor in this repository.
 
 Search by `event`, then correlate by `requestId`.
 
@@ -13,7 +13,7 @@ Every line includes:
 | `event` | Stable name from the list below |
 | `release` | First 7 characters of the deployed commit, or `local` |
 | `sha` | Full commit, or `local`. Server logs only |
-| `branch` | `VERCEL_GIT_COMMIT_REF`, or `local`. Server logs only |
+| `branch` | `RELEASE_GIT_COMMIT_REF`, or `local`. Server logs only |
 | `environment` | `production`, `preview`, or `development` |
 | `level` | `info`, `warn`, or `error` |
 | `time` | Server time in ISO-8601 |
@@ -24,7 +24,7 @@ Public health is safe to open in a browser. Use it to confirm which commit produ
 
 ## Request correlation
 
-The chat route uses `x-vercel-id` when that header is a short opaque token. Otherwise it uses a safe `x-request-id`. Otherwise it generates a UUID. The id is not derived from the user, the message, or an email.
+The chat route uses a short opaque platform request id (`x-vercel-id` legacy header or `x-request-id`) when present. Otherwise it generates a UUID. The id is not derived from the user, the message, or an email.
 
 The same id is attached to:
 
@@ -165,11 +165,11 @@ Prefer counts and booleans. `pinCount: 3` is appropriate. The pin text is not.
 
 ## Preview and production
 
-`environment` comes from `VERCEL_ENV`.
+`environment` comes from `RELEASE_ENV` (with the legacy `VERCEL_ENV` fallback), otherwise `development`.
 
-- `production` is the Vercel production deployment of `main`.
-- `preview` is any other Vercel deployment, including a staging branch preview.
-- `development` is local, including a machine where `VERCEL_ENV` is unset.
+- `production` is the Cloudflare Worker `nibie-chat` deployment of `main`.
+- `preview` is any other hosted deployment or local Worker preview.
+- `development` is local, including a machine where neither variable is set.
 
 Filter logs by `environment` before treating a failure as a production incident. A preview failure does not by itself mean production is down. Compare `release` with `/api/health` on the environment you are debugging.
 

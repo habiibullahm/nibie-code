@@ -1,4 +1,4 @@
-// Worker cron triggers replace vercel.json crons. Each cron expression must also be listed in wrangler.jsonc.
+// Worker cron triggers are declared in wrangler.jsonc. Each cron expression here must also be listed there.
 export const cronRoutes: Readonly<Record<string, string>> = {
   "15 3 * * *": "/api/cron/purge-temporary-chats",
 };

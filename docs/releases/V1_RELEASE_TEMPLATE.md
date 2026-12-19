@@ -6,7 +6,6 @@ Date:
 Production SHA:
 Production URL:
 Cloudflare Worker deployment / SHA:
-Vercel fallback URL / deployment / SHA:
 
 Write this file only after signed-in production smoke passes. Tag only after this file, `CHANGELOG.md`, and the product docs match that deployment. Record only what shipped.
 
@@ -45,8 +44,7 @@ Names only. Never include secret values.
 
 - deployment Ready:
 - health endpoint:
-- signed-in smoke on primary:
-- signed-in smoke on fallback:
+- signed-in smoke on production:
 - mode tests:
 - persistence/reload:
 - relevant regression checks:

@@ -1,19 +1,21 @@
-# Automated signed-in preview smoke
+# Automated signed-in smoke
 
 The QA smoke signs into Nibie with a dedicated test account, sends one real Fast request, verifies the streamed reply survives reload, and archives the generated conversation.
+
+Vercel-hosted preview deployments and the Preview Smoke workflow are retired. Use `npm run test:qa:smoke` with an explicit `E2E_BASE_URL` against a local Cloudflare preview (`npm run cf:preview`) or another signed-in target. The Vercel-specific `test:qa:preview` helper remains in the repository as a legacy tool only; no CI workflow runs it while the Vercel project is disabled.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `npm run test:qa:smoke` | Low-level Playwright smoke. Requires credentials. Uses `E2E_BASE_URL` when set (otherwise Playwright’s local default). |
-| `npm run test:qa:preview` | Auto-resolves the **exact** Vercel Preview for `git rev-parse HEAD`, waits until READY, then runs `test:qa:smoke` with `E2E_BASE_URL` set **only in the child process**. |
-| `npm run test:qa:preview -- --settings` | Uses the same exact-HEAD resolver and signed-in fixture for Settings only. Blocks chat endpoints, verifies draft protection and two asynchronous keyboard saves, and captures the horizontal section tabs at 320/390px in dark/light themes. Restores the account's original response depth. Makes no model requests. |
+| `npm run test:qa:smoke` | Supported signed-in Playwright smoke. Requires credentials. Uses `E2E_BASE_URL` when set (otherwise Playwright’s local default). |
+| `npm run test:qa:preview` | Legacy Vercel-only helper (inactive). Auto-resolves the **exact** Vercel Preview for `git rev-parse HEAD`, waits until READY, then runs `test:qa:smoke` with `E2E_BASE_URL` set **only in the child process**. |
+| `npm run test:qa:preview -- --settings` | Same legacy helper and signed-in fixture for Settings only. Blocks chat endpoints, verifies draft protection and two asynchronous keyboard saves, and captures the horizontal section tabs at 320/390px in dark/light themes. Restores the account's original response depth. Makes no model requests. |
 | `npm run test:e2e` | General browser suite. Credential specs (including QA smoke) **skip** when credentials are absent. |
 
-Do **not** wire `test:qa:preview` into PR Guard unless QA secrets are intentionally available for that job.
+Do **not** wire these signed-in commands into PR Guard unless QA secrets are intentionally available for that job.
 
-In Actions → Preview Smoke, choose the PR branch and `suite: settings` for Settings acceptance. The default `chat` suite still sends a real Fast request. Settings screenshots and test results are uploaded as an artifact named for the tested commit SHA. Narrow desktop Chromium captures do not replace physical-device or VoiceOver/TalkBack checks.
+For Settings acceptance, run the signed-in Settings suite against an explicit local or staging target with the QA credentials. Narrow desktop Chromium captures do not replace physical-device or VoiceOver/TalkBack checks.
 
 ## Env contract
 
@@ -22,14 +24,16 @@ In Actions → Preview Smoke, choose the PR branch and `suite: settings` for Set
 | `E2E_USER_EMAIL` | `test:qa:smoke` / `test:qa:preview` | Dedicated QA account email |
 | `E2E_USER_PASSWORD` | `test:qa:smoke` / `test:qa:preview` | Dedicated QA account password |
 | `E2E_BASE_URL` | `test:qa:smoke` (manual / local / explicit) | Exact target URL. Not required for `test:qa:preview` (set automatically for the child). Defaults to `http://localhost:3100` when unset for low-level smoke. |
-| `VERCEL_TOKEN` | `test:qa:preview` | Vercel API token (or authenticate the Vercel CLI so its auth file is readable). Used to verify identity, list deployments, and optionally wrap smoke in `vercel env run`. |
-| `VERCEL_ORG_ID` | `test:qa:preview` (Cloud) | Team/org id. Used with `VERCEL_PROJECT_ID` to bootstrap gitignored `.vercel/project.json` when it is missing. |
-| `VERCEL_PROJECT_ID` | `test:qa:preview` (Cloud) | Project id for **nibie** (`habiibullahm/nibie-code`). |
-| `VERCEL_OIDC_TOKEN` | Protected Vercel previews | Short-lived token injected by `vercel env run`; sent only to the preview origin |
+| `VERCEL_TOKEN` | Legacy `test:qa:preview` | Vercel API token (or authenticate the Vercel CLI so its auth file is readable). Used to verify identity, list deployments, and optionally wrap smoke in `vercel env run`. Inactive while Vercel is disabled. |
+| `VERCEL_ORG_ID` | Legacy `test:qa:preview` (Cloud) | Team/org id. Used with `VERCEL_PROJECT_ID` to bootstrap gitignored `.vercel/project.json` when it is missing. |
+| `VERCEL_PROJECT_ID` | Legacy `test:qa:preview` (Cloud) | Project id for the retired **nibie** project (`habiibullahm/nibie-code`). |
+| `VERCEL_OIDC_TOKEN` | Legacy protected Vercel previews | Short-lived token injected by `vercel env run`; sent only to the preview origin |
 
 Provide secrets via Cursor Cloud / CI secret store or a gitignored local env file. Name the variables only in docs and `.env.example`. Do not commit credential values, OIDC tokens, or API tokens.
 
-## Auto-resolve preview (`test:qa:preview`)
+## Legacy: auto-resolve Vercel preview (`test:qa:preview`)
+
+This path is inactive while the Vercel project is disabled. It is kept only for local tooling if a Vercel project is ever re-enabled.
 
 1. Resolve project via `.vercel/project.json` **or** `VERCEL_ORG_ID` + `VERCEL_PROJECT_ID` (writes gitignored `.vercel/project.json`). Does **not** run interactive `vercel link` or switch projects.
 2. Verify Vercel auth / project (expected name: `nibie`).
@@ -58,9 +62,9 @@ vc whoami
 
 Project tokens may return “User not found” for `whoami`; project + deployments API access is enough for preview resolve + OIDC pull.
 
-## Protected Vercel previews (low-level)
+## Legacy: protected Vercel previews (low-level)
 
-Keep Deployment Protection enabled.
+Inactive while Vercel is disabled. If a Vercel project is re-enabled, keep Deployment Protection enabled.
 
 When you already know the preview URL:
 
@@ -78,13 +82,13 @@ For a local target, set `E2E_BASE_URL` and run the low-level harness:
 E2E_BASE_URL=http://localhost:3000 npm run test:qa:smoke
 ```
 
-No Vercel OIDC token is needed for localhost. The command still requires `E2E_USER_EMAIL` and `E2E_USER_PASSWORD`.
+No Vercel OIDC token is needed for localhost or a local Cloudflare preview. The command still requires `E2E_USER_EMAIL` and `E2E_USER_PASSWORD`.
 
 ## Expected result
 
 The smoke proves:
 
-1. the protected deployment is reachable;
+1. the target deployment is reachable;
 2. the QA account can sign in;
 3. the authenticated workspace loads;
 4. one real provider response streams successfully;
@@ -93,17 +97,17 @@ The smoke proves:
 
 The test consumes one Fast-mode credit when Fast is available.
 
-## Schema changes on Preview
+## Schema changes on preview
 
-Vercel Preview uses the same Supabase database as production today. New tables from `drizzle/` are **not** created by PR Guard’s Integration DB + RLS job (local Docker only), and the external **Supabase Preview** check is skipped for this repo.
+A local Cloudflare preview uses the same Supabase database as production today. New tables from `drizzle/` are **not** created by PR Guard’s Integration DB + RLS job (local Docker only), and the external **Supabase Preview** check is skipped for this repo.
 
-PRs that change `drizzle/**` must get a green **Preview app DB migration** check (`.github/workflows/preview-app-db-migration.yml`) so additive migrations (for example `0019_action_runs`) exist on the shared DB before exact-HEAD Preview acceptance that depends on them. Shared DB apply requires the PR label `allow-shared-db-migrate` (or a manual `workflow_dispatch`) after SQL review — PR synchronize alone does not write.
+PRs that change `drizzle/**` must get a green **Preview app DB migration** check (`.github/workflows/preview-app-db-migration.yml`) so additive migrations (for example `0019_action_runs`) exist on the shared DB before local preview acceptance that depends on them. Shared DB apply requires the PR label `allow-shared-db-migrate` (or a manual `workflow_dispatch`) after SQL review — PR synchronize alone does not write.
 
 ## Skipped browser tests (`npm run test:e2e` without credentials)
 
-A plain `npm run test:e2e` run without `E2E_USER_EMAIL` / `E2E_USER_PASSWORD` reports 24 skipped tests. Every one of them needs the dedicated signed-in Supabase test account, so none can run in credential-free CI. A skip is never acceptance: run these against an exact-HEAD preview or a local stack with the QA account before calling a related change verified.
+A plain `npm run test:e2e` run without `E2E_USER_EMAIL` / `E2E_USER_PASSWORD` reports 24 skipped tests. Every one of them needs the dedicated signed-in Supabase test account, so none can run in credential-free CI. A skip is never acceptance: run these against a local stack or explicit signed-in target with the QA account before calling a related change verified.
 
-Default CI does not set the credentials. `preview-smoke.yml` does and is dispatched manually only. Mocking Supabase auth in Playwright was considered and rejected: it would test less than the real flow.
+Default CI does not set the credentials. Run `npm run test:qa:smoke` manually with QA credentials against the chosen target. Mocking Supabase auth in Playwright was considered and rejected: it would test less than the real flow.
 
 ### Needs the test account only (15 tests, no model requests)
 

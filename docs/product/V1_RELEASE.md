@@ -116,14 +116,14 @@ Optional tests:
 3. Verify the ownership/RLS policies of all user-owned tables in the frozen journal, including thread summaries, Memory, citations, research, and attachments. Verify another account cannot read them, and authenticated clients cannot directly write quota/spend rows or read private reservation ledgers.
 4. Enable Email auth. Enable the Google provider with the Google client id and secret stored in Supabase, not in the Next.js bundle.
 5. Set the Site URL to `NEXT_PUBLIC_APP_URL`.
-6. Allow the auth callback: `https://<production-host>/auth/callback`. Add each Vercel preview host only if that preview should complete Google sign-in.
+6. Allow the auth callback: `https://<production-host>/auth/callback`. Add another preview host only if that preview should complete Google sign-in; Vercel preview hosts are retired.
 7. Do not put the service-role key in any `NEXT_PUBLIC_` variable.
 
 ## Google OAuth
 
 1. In Google Cloud, create an OAuth client for this Supabase project.
 2. The authorized redirect URI is the Supabase callback (`https://<project-ref>.supabase.co/auth/v1/callback`), not the Nibie app URL.
-3. Nibie starts Google from `/auth/google` or the sign-in action. The return URL is this deployment's `/auth/callback`, and only when that origin is `NEXT_PUBLIC_APP_URL` or this deployment's own Vercel host.
+3. Nibie starts Google from `/auth/google` or the sign-in action. The return URL is this deployment's `/auth/callback`, and only when that origin is `NEXT_PUBLIC_APP_URL` or this deployment's own host.
 4. The browser is sent only to a URL on the Supabase auth origin. A request `Host` header cannot choose an arbitrary site.
 
 ## Deployment order

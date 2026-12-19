@@ -1,6 +1,6 @@
 # Nibie releases
 
-Production identity is the git commit that Vercel built, plus the annotated git tag applied only after signed-in smoke passes and the changelog, release note, and product docs match that production SHA. `package.json` `version` is not the production version.
+Production identity is the git commit deployed to Cloudflare Worker `nibie-chat`, plus the annotated git tag applied only after signed-in smoke passes and the changelog, release note, and product docs match that production SHA. `package.json` `version` is not the production version.
 
 A release is not complete while docs still describe an older build.
 
@@ -65,7 +65,7 @@ git merge --ff-only RC_SHA
 git push origin main
 ```
 
-`main` must end at `RC_SHA`, or at one release merge commit whose only parent change is that candidate. Wait until the Vercel production deployment for that SHA is READY. Then confirm `GET /api/health` `release` is the first 7 characters of that SHA.
+`main` must end at `RC_SHA`, or at one release merge commit whose only parent change is that candidate. Wait until `npm run cf:deploy:production` completes for that SHA and the Worker deployment is ready. Then confirm `GET /api/health` `release` is the first 7 characters of that SHA.
 
 After smoke tests and log review, update the changelog, write `docs/releases/vX.Y.Z.md`, and correct product docs that no longer match production. Then tag:
 
@@ -74,7 +74,7 @@ git tag -a v1.0.0 PRODUCTION_SHA -m "Nibie v1.0.0"
 git push origin v1.0.0
 ```
 
-`PRODUCTION_SHA` is the commit Vercel production is serving. It is the frozen candidate, or the deliberate merge commit that contains only that candidate. Tag that deployed SHA, not a later commit. Do not tag while the docs still describe a different build.
+`PRODUCTION_SHA` is the commit Cloudflare Worker `nibie-chat` is serving. It is the frozen candidate, or the deliberate merge commit that contains only that candidate. Tag that deployed SHA, not a later commit. Do not tag while the docs still describe a different build.
 
 ## Migration log
 
@@ -94,7 +94,7 @@ Apply migrations before production traffic reaches code that needs the new schem
 
 ```text
 production incident
-→ identify the production SHA from /api/health and the Vercel deployment
+→ identify the production SHA from /api/health and the Cloudflare Worker deployment
 → branch from that SHA (or from main when main is that SHA)
 → minimal hotfix only
 → tests
@@ -112,7 +112,7 @@ Do not continue unrelated feature work on a P0 production incident branch.
 
 Application rollback and database rollback are different.
 
-Application rollback is usually a Vercel rollback to the previous deployment. That deployment must already work with the database schema that production is using now. Do not roll the app back to a build that requires a dropped or renamed column.
+Application rollback is usually a Cloudflare Worker rollback to the previous deployment. That deployment must already work with the database schema that production is using now. Do not roll the app back to a build that requires a dropped or renamed column.
 
 Database rollback is often unsafe after data or schema changes. Do not run down migrations in production unless that down migration was explicitly designed and tested for production data. Prefer a forward fix.
 

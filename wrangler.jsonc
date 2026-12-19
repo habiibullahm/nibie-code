@@ -5,7 +5,7 @@
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
   "routes": [{ "pattern": "chat.nibie.app", "custom_domain": true }],
-  // Smart placement moves the Worker close to Supabase instead of the visitor (Vercel pinned icn1).
+  // Smart placement moves the Worker close to Supabase instead of the visitor.
   "placement": { "mode": "smart" },
   "observability": { "enabled": true },
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
