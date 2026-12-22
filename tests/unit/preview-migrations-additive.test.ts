@@ -3,14 +3,36 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  SHARED_DB_MIGRATE_LABEL,
   checkAdditiveMigrations,
   findForbiddenPatterns,
+  findJournalProblems,
 } from "../../scripts/check-preview-migrations-additive.mjs";
 
-describe("preview shared-DB migration additive gate", () => {
-  it("exports the explicit-approval label used by Preview App DB Migration", () => {
-    expect(SHARED_DB_MIGRATE_LABEL).toBe("allow-shared-db-migrate");
+describe("pull request migration gate", () => {
+  const workflow = (name: string) =>
+    readFileSync(join(process.cwd(), ".github", "workflows", name), "utf8").replace(/\r\n/g, "\n");
+
+  it("gives the pull request workflow no way to reach a database", () => {
+    const yaml = workflow("preview-app-db-migration.yml");
+    expect(yaml).not.toMatch(/secrets\.|environment:|db:migrate|DATABASE_URL|POSTGRES_URL|workflow_dispatch/);
+  });
+
+  it("migrates production only from main, after the journal order check", () => {
+    const yaml = workflow("production-db-migration.yml");
+    expect(yaml).toContain("if: github.ref == 'refs/heads/main'");
+    expect(yaml).not.toMatch(/^\s+pull_request/m);
+    expect(yaml.indexOf("--journal-only")).toBeGreaterThan(-1);
+    expect(yaml.indexOf("--journal-only")).toBeLessThan(yaml.indexOf("npm run db:migrate"));
+  });
+
+  it("flags journal entries Drizzle would skip, and accepts the committed journal", () => {
+    const entry = (idx: number, when: number) => ({ idx, when, tag: `000${idx}_x` });
+    expect(findJournalProblems([entry(0, 1), entry(1, 2)])).toEqual([]);
+    expect(findJournalProblems([entry(0, 2), entry(1, 1)])).toHaveLength(1);
+    expect(findJournalProblems([entry(0, 2), entry(1, 2)])).toHaveLength(1);
+    expect(findJournalProblems([entry(0, 1), entry(2, 2)])).toHaveLength(1);
+    const journal = JSON.parse(readFileSync(join(process.cwd(), "drizzle", "meta", "_journal.json"), "utf8"));
+    expect(findJournalProblems(journal.entries)).toEqual([]);
   });
 
   it("accepts additive create/alter patterns", () => {
@@ -22,7 +44,7 @@ describe("preview shared-DB migration additive gate", () => {
     expect(findForbiddenPatterns(sql)).toEqual([]);
   });
 
-  it("flags destructive patterns that must not hit the shared app DB from PR CI", () => {
+  it("flags destructive patterns", () => {
     expect(findForbiddenPatterns("DROP TABLE public.widgets;")).toContain("DROP TABLE");
     expect(findForbiddenPatterns("ALTER TABLE t DROP COLUMN x;")).toContain("DROP COLUMN");
     expect(findForbiddenPatterns("TRUNCATE public.widgets;")).toContain("TRUNCATE");

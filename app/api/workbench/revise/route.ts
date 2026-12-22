@@ -27,7 +27,7 @@ export const maxDuration = 120;
 const encoder = new TextEncoder();
 const safeError = "Nibie couldn't improve that document. Please try again.";
 /** Shown when migration 0027 (revision + workbench_revision_runs) is not on the shared DB yet. */
-const schemaPendingError = "Workbench AI isn't available on this environment yet. An owner needs to apply migration 0027 (add allow-shared-db-migrate on the PR, or run Preview App DB Migration).";
+const schemaPendingError = "Workbench AI isn't available on this environment yet. An owner needs to apply migration 0027 with the Production DB Migration workflow on main.";
 const mode = "Balanced" as const;
 
 function event(type: string, data: unknown) {

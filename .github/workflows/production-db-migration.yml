@@ -13,8 +13,7 @@ on:
 permissions:
   contents: read
 
-# Never cancel a running migration, and never run two at once. Shares the queue with
-# Preview App DB Migration (same shared Supabase/Postgres today). Later pushes queue.
+# Never cancel a running migration, and never run two at once. Later pushes queue.
 concurrency:
   group: shared-app-db-migration
   cancel-in-progress: false
@@ -26,6 +25,8 @@ env:
 jobs:
   migrate:
     name: Production DB migration
+    # A manual run can pick any branch. Only main may change the production schema.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Holds POSTGRES_URL_NON_POOLING. Add required reviewers on this environment for a manual gate.
@@ -60,6 +61,9 @@ jobs:
             echo "::error::POSTGRES_URL_NON_POOLING points at a pooled port (6543). Use the direct or session-mode connection."
             exit 1
           fi
+
+      - name: Refuse an out-of-order journal
+        run: node scripts/check-preview-migrations-additive.mjs --journal-only
 
       # drizzle-kit swallows connection errors ("exit code 1" with no reason), so probe first.
       # Prints only the host kind and the error code, never the connection string or hostname.

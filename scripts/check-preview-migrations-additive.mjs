@@ -1,21 +1,20 @@
 #!/usr/bin/env node
 /**
- * Gate for Preview App DB Migration against the shared production Postgres.
+ * Pull request gate for Drizzle migrations. It reads files only and never connects to a database.
  *
- * Prefer an isolated Preview database. Until then, refuse PR migrations that look
- * destructive so unreviewed DROP/TRUNCATE/DELETE cannot reach production.
+ * Refuses migrations that look destructive, because the previous app version keeps serving after
+ * Production DB Migration runs on main and has to work with the new schema.
  *
  * Compares drizzle/*.sql against origin/main when available; otherwise scans all
  * SQL files in the working tree.
  *
- * Shared DB *writes* are separately gated by PR label `allow-shared-db-migrate`
- * or workflow_dispatch in preview-app-db-migration.yml.
+ * Also refuses an out-of-order journal. Drizzle applies only entries whose `when` is later than the
+ * last applied one, so an entry with an earlier `when` would be skipped without an error.
+ * `--journal-only` runs just that check (used on main before migrating).
  */
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
-
-export const SHARED_DB_MIGRATE_LABEL = "allow-shared-db-migrate";
 
 export const FORBIDDEN = [
   { name: "DROP TABLE", re: /\bdrop\s+table\b/i },
@@ -56,6 +55,20 @@ export function findForbiddenPatterns(sql) {
     if (rule.re.test(sql)) hits.push(rule.name);
   }
   return hits;
+}
+
+/** @param {{ idx: number, when: number, tag: string }[]} entries */
+export function findJournalProblems(entries) {
+  /** @type {string[]} */
+  const problems = [];
+  entries.forEach((entry, index) => {
+    if (entry.idx !== index) problems.push(`${entry.tag}: journal idx ${entry.idx}, expected ${index}`);
+    const previous = entries[index - 1];
+    if (previous && entry.when <= previous.when) {
+      problems.push(`${entry.tag}: journal "when" is not later than ${previous.tag}, so Drizzle would skip it`);
+    }
+  });
+  return problems;
 }
 
 /**
@@ -127,12 +140,22 @@ function filesChangedVsMain(root) {
 
 function main() {
   const root = process.cwd();
+  const journal = JSON.parse(readFileSync(join(root, "drizzle", "meta", "_journal.json"), "utf8"));
+  const journalProblems = findJournalProblems(journal.entries);
+  if (journalProblems.length) {
+    for (const problem of journalProblems) console.error(`::error::${problem}`);
+    console.error("::error::Rebase on main and regenerate the migration so it sorts last.");
+    process.exit(1);
+  }
+  console.log(`journal order ok (${journal.entries.length} entries)`);
+  if (process.argv.includes("--journal-only")) return;
+
   const result = checkAdditiveMigrations(root);
   if (result.problems.length) {
-    console.error("::error::Preview migrations must be strictly additive against the shared app DB.");
+    console.error("::error::Migrations must be strictly additive: the previous app version keeps serving after they run.");
     for (const problem of result.problems) console.error(`::error::${problem}`);
     console.error(
-      "::error::Apply schema changes via the Production DB Migration workflow on main, or use an isolated Preview database.",
+      "::error::Split the change: ship the additive part first and remove old schema in a later, separately reviewed step.",
     );
     process.exit(1);
   }
