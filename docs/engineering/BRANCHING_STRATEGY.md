@@ -79,14 +79,14 @@ Do not create a permanent staging branch just to obtain a staging deployment.
 
 Local preview and Production share the same Supabase project (`NEXT_PUBLIC_SUPABASE_URL` / `DATABASE_URL` on both targets). The GitHub check named **Supabase Preview** is skipped: this repo migrates with Drizzle under `drizzle/`, not `supabase/migrations`, and Supabase branching is not the source of truth.
 
-When a PR adds or changes `drizzle/**`, the **Preview App DB Migration** workflow (`.github/workflows/preview-app-db-migration.yml`) can apply those additive migrations to the shared app database before merge so a local preview can exercise new tables. It uses the same `POSTGRES_URL_NON_POOLING` secret and the same concurrency group as Production DB Migration. PR Guard’s **Integration DB + RLS** job only migrates a local Docker Postgres for tests — it does not touch the shared app DB.
+When a PR adds or changes `drizzle/**`, the **Preview App DB Migration** workflow (`.github/workflows/preview-app-db-migration.yml`) checks the SQL and the journal order. It never connects to a database. The shared app database gets the migration only from **Production DB Migration**, after the PR is merged to `main`. To exercise new tables before merge, run the branch against local Supabase (`npm run dev:local`). PR Guard’s **Integration DB + RLS** job applies the same files to a throwaway Postgres.
 
-Shared DB writes from that workflow are **not** silent. After reviewing the SQL, a reviewer must either add the PR label `allow-shared-db-migrate` or run the workflow via `workflow_dispatch`. The job also refuses non-additive SQL (DROP TABLE/COLUMN, TRUNCATE, DELETE FROM, etc.). Prefer enabling required reviewers on the GitHub `production` environment as a second gate. Preview isolation was explicitly excluded from the October 11 architecture delivery; PR #112 was closed. A future separate isolation decision may change this topology.
+The check refuses non-additive SQL (DROP TABLE/COLUMN, TRUNCATE, DELETE FROM, etc.) and a journal entry whose `when` is not later than the one before it, because Drizzle would skip that entry without an error. The `allow-shared-db-migrate` label no longer does anything. Limiting the GitHub `production` environment to `main`, with required reviewers, is the second gate.
 
 Before merge:
 
 1. PR Guard must pass (including Integration DB + RLS when that job runs).
-2. When the PR touches `drizzle/**`, Preview App DB Migration must pass (additive check always; shared DB apply only after `allow-shared-db-migrate` or `workflow_dispatch`).
+2. When the PR touches `drizzle/**`, Preview App DB Migration must pass (additive SQL and journal order; no database write).
 3. The Cloudflare bundle must build successfully (`npm run cf:build`).
 4. Smoke-test changed user flows on a local Cloudflare preview or explicit signed-in target when UI/runtime behavior changed (`npm run test:qa:smoke` with `E2E_BASE_URL`).
 5. Run additional integration/E2E checks when the change requires them.
@@ -221,10 +221,10 @@ migration PASS
 operator-controlled Cloudflare deploy (npm run cf:deploy:production)
 ```
 
-- The workflow runs on every push to `main` and on manual dispatch. Runs queue with Preview App DB Migration under `shared-app-db-migration`; they never overlap or cancel.
+- The workflow runs on every push to `main`. A manual dispatch works only from `main`. Runs queue and are never cancelled.
 - It reads `POSTGRES_URL_NON_POOLING` from the GitHub `production` environment and passes it to Drizzle as `DATABASE_URL`.
 - The Cloudflare deploy helper builds and deploys the Worker only; it does not run `db:migrate`. The operator must verify the `Production DB migration` check passed before deploying.
-- Migrations must stay additive and backward compatible: the PR preview migration workflow may apply them before merge (shared DB), and the previous app version must keep serving until promotion.
+- Migrations must stay additive and backward compatible: the previous app version must keep serving until promotion. Roll back by redeploying the previous Worker version; do not reverse an applied migration by hand.
 
 Run heavier suites when relevant:
 

@@ -101,7 +101,7 @@ The test consumes one Fast-mode credit when Fast is available.
 
 A local Cloudflare preview uses the same Supabase database as production today. New tables from `drizzle/` are **not** created by PR Guard’s Integration DB + RLS job (local Docker only), and the external **Supabase Preview** check is skipped for this repo.
 
-PRs that change `drizzle/**` must get a green **Preview app DB migration** check (`.github/workflows/preview-app-db-migration.yml`) so additive migrations (for example `0019_action_runs`) exist on the shared DB before local preview acceptance that depends on them. Shared DB apply requires the PR label `allow-shared-db-migrate` (or a manual `workflow_dispatch`) after SQL review — PR synchronize alone does not write.
+PRs that change `drizzle/**` must get a green **Preview app DB migration** check (`.github/workflows/preview-app-db-migration.yml`), which reads the SQL only. New tables reach the shared DB after merge, through **Production DB Migration** on `main`. For acceptance that needs them before merge, use local Supabase (`npm run dev:local`).
 
 ## Skipped browser tests (`npm run test:e2e` without credentials)
 

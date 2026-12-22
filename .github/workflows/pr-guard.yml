@@ -133,7 +133,7 @@ jobs:
         working-directory: apps/api
 
   # Local Docker only — does NOT migrate the shared preview / production Supabase DB.
-  # Shared app DB migrations for preview: .github/workflows/preview-app-db-migration.yml
+  # The shared app DB is migrated only on main: .github/workflows/production-db-migration.yml
   integration-db:
     name: Integration DB + RLS
     runs-on: ubuntu-latest
