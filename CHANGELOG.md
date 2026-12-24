@@ -54,6 +54,7 @@ What's new in Nibie Chat.
 
 ### Changed
 
+- The landing page now plays a short product demo in the hero, and What Nibie does follows Rooms, Fast / Balanced / High, and saved threads as you scroll. Reduced motion shows the finished states.
 - The home, Docs, Changelog, and Privacy pages now share the Nibie header and footer: a Products button opens the other Nibie products, and the footer lists them under More from Nibie.
 - Nibie Chat now lives at chat.nibie.app.
 - The product is now named Nibie Chat. The new name appears in the header, sidebar, page titles, docs, privacy, and changelog; Nibie is still the name of the assistant you talk to.
