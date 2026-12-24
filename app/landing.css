@@ -651,10 +651,15 @@
   .landing-hero .landing-note { margin-top: 12px; }
   .landing-button-sm { min-height: 44px; }
   .landing-frame { border-radius: 16px; }
-  /* Tall enough for the Room reply, citation, and source. The composer sits below the first 390x844 screen. */
-  .lf-hero-frame { height: 540px; }
+  .lf-hero-frame { height: 292px; }
+  .lf-hero-frame .lf-scene {
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .lf-hero-frame .lf-scene::-webkit-scrollbar { width: 0; height: 0; }
   .lf-hero-frame .lf-empty { padding-bottom: 12px; font-size: 18px; }
-  .lf-hero-frame .lf-composer-text { min-height: 36px; }
+  .lf-hero-frame .lf-composer-text { min-height: 30px; }
   .lf-mini .lf-frame { height: 580px; }
   .lf-mini-rooms .lf-frame { height: auto; }
   .lf-mini-rooms .lf-main { display: none; }
@@ -669,6 +674,16 @@
   .landing-stack .landing-reveal { padding: 18px 0; font-size: 22px; }
   .lf-room { width: 100%; border-right: 0; }
   .lf-room-mem span { white-space: normal; }
+  .lf-hero-frame .lf-head { height: 32px; padding-inline: 12px; }
+  .lf-hero-frame .lf-dock { padding: 4px 10px 6px; }
+  .lf-hero-frame .lf-scene { padding: 6px 12px 4px; }
+  .lf-hero-frame .lf-msg { margin-bottom: 8px; }
+  .lf-hero-frame .lf-author { margin-bottom: 4px; }
+  .lf-hero-frame .lf-assistant p,
+  .lf-hero-frame .lf-bubble p { font-size: 12.5px; line-height: 1.4; }
+  .lf-hero-frame .lf-assistant p { margin-bottom: 4px; }
+  .lf-hero-frame .lf-memory { height: 20px; margin-bottom: 4px; }
+  .lf-hero-frame .lf-source { margin-top: 2px; padding: 3px 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .landing-hero-line, .landing-hero .landing-lede, .landing-hero .landing-actions, .landing-hero .landing-note, .lf-hero-frame {
@@ -679,7 +694,4 @@
   }
   .landing-reveal { opacity: 1; transform: none; transition: none; }
   .lf-scene, .lf-item::before, .lf-menu, .lf-room, .lf-word { transition: none; }
-}
-@media (prefers-reduced-motion: reduce) and (max-width: 760px) {
-  .lf-hero-frame { height: 580px; }
 }

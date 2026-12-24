@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowUp, Brain, Check, Clock, Folder, MessageSquare, Plus } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { Brand, BrandMark } from "@/components/brand";
 
 export type LandingDemoCopy = {
@@ -131,6 +131,35 @@ function ProductFrame({
   const roomSelected = toRoom > 0.5 && fadeOut < 0.5;
   const feature = featureState ?? "rooms";
   const roomOpen = kind === "hero" ? false : (showRoom ?? feature === "rooms");
+  const convRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (kind !== "hero") return;
+    const conv = convRef.current;
+    if (!conv) return;
+    const sync = () => {
+      if (!window.matchMedia("(max-width: 760px)").matches) return;
+      for (const scene of conv.querySelectorAll<HTMLElement>(".lf-scene")) {
+        if (scene.scrollHeight <= scene.clientHeight) {
+          scene.scrollTop = 0;
+          continue;
+        }
+        scene.scrollTop = scene.scrollHeight - scene.clientHeight;
+        const reply = scene.querySelector<HTMLElement>(".lf-msg-assistant");
+        if (!reply) continue;
+        const sceneBox = scene.getBoundingClientRect();
+        const replyBox = reply.getBoundingClientRect();
+        if (replyBox.height <= scene.clientHeight && replyBox.top < sceneBox.top) {
+          scene.scrollTop -= sceneBox.top - replyBox.top;
+        }
+      }
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(conv);
+    for (const scene of conv.querySelectorAll(".lf-scene")) observer.observe(scene);
+    return () => observer.disconnect();
+  }, [kind, time]);
 
   return <div
     ref={frameRef}
@@ -173,7 +202,7 @@ function ProductFrame({
           </span>
         </div>
       </header>
-      <div className="lf-conv">
+      <div className="lf-conv" ref={convRef}>
         {kind === "hero" ? <>
           <div className="lf-scene lf-empty" style={{ opacity: (1 - progress(time, 3000, 300)) + fadeOut * progress(time, 3000, 300) }}>A little room to think</div>
           <div className="lf-scene" style={{ opacity: (time >= 3000 ? 1 : 0) * (1 - toRoom) * (1 - fadeOut) }}>
