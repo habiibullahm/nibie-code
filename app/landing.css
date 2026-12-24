@@ -651,7 +651,8 @@
   .landing-hero .landing-note { margin-top: 12px; }
   .landing-button-sm { min-height: 44px; }
   .landing-frame { border-radius: 16px; }
-  .lf-hero-frame { height: 292px; }
+  /* Tall enough for the Room reply, citation, and source. The composer sits below the first 390x844 screen. */
+  .lf-hero-frame { height: 540px; }
   .lf-hero-frame .lf-empty { padding-bottom: 12px; font-size: 18px; }
   .lf-hero-frame .lf-composer-text { min-height: 36px; }
   .lf-mini .lf-frame { height: 580px; }
