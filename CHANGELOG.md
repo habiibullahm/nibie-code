@@ -35,6 +35,7 @@ What's new in Nibie Chat.
 
 ### Fixed
 
+- On a phone, the landing hero demo scrolls the conversation so the Room reply, citation, and source stay visible above the message box.
 - The Nibie Chat name in the sidebar and header no longer flickers while a page loads.
 - Opening Sign in or Sign up while you're already signed in takes you straight to chat.
 - Web and GitHub Actions stop waiting when cancelled or timed out, and discard late results instead of presenting them as a successful check.
@@ -54,6 +55,7 @@ What's new in Nibie Chat.
 
 ### Changed
 
+- The landing page now plays a short product demo in the hero, and What Nibie does follows Rooms, Fast / Balanced / High, and saved threads as you scroll. Reduced motion shows the finished states.
 - The home, Docs, Changelog, and Privacy pages now share the Nibie header and footer: a Products button opens the other Nibie products, and the footer lists them under More from Nibie.
 - Nibie Chat now lives at chat.nibie.app.
 - The product is now named Nibie Chat. The new name appears in the header, sidebar, page titles, docs, privacy, and changelog; Nibie is still the name of the assistant you talk to.
