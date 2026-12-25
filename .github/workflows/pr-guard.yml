@@ -14,10 +14,6 @@ concurrency:
   group: pr-guard-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
-env:
-  # read:packages token for @habiibullahm/ui (@nibie/ui) on npm.pkg.github.com
-  NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
-
 jobs:
   branch-policy:
     name: Branch policy
@@ -57,20 +53,23 @@ jobs:
     needs: branch-policy
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: npm
 
       - name: Install dependencies
         run: npm ci
+        env:
+          # read:packages token for the private UI package; only the install may see it.
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
 
       # Restored after npm ci (which wipes node_modules); the lint script uses a content-hash cache.
       - name: Restore ESLint cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: node_modules/.cache/eslint
           key: eslint-${{ hashFiles('package-lock.json', 'eslint.config.*') }}-${{ github.sha }}
@@ -95,10 +94,10 @@ jobs:
     needs: branch-policy
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: npm
@@ -111,6 +110,8 @@ jobs:
       - name: Install contracts
         run: npm ci
         working-directory: packages/contracts
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
 
       - name: Typecheck contracts
         run: npm run typecheck
@@ -123,6 +124,8 @@ jobs:
       - name: Install API
         run: npm ci
         working-directory: apps/api
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
 
       - name: Typecheck API
         run: npm run typecheck
@@ -162,16 +165,18 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: npm
 
       - name: Install dependencies
         run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
 
       - name: Run migration and DB integration tests
         run: npm run test:integration
