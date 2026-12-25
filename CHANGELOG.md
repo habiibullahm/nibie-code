@@ -55,6 +55,7 @@ What's new in Nibie Chat.
 
 ### Changed
 
+- Sign-in from NibieRouter now works once per ticket, and stops when the ticket belongs to a different account than the one already linked.
 - The landing page now plays a short product demo in the hero, and What Nibie does follows Rooms, Fast / Balanced / High, and saved threads as you scroll. Reduced motion shows the finished states.
 - The home, Docs, Changelog, and Privacy pages now share the Nibie header and footer: a Products button opens the other Nibie products, and the footer lists them under More from Nibie.
 - Nibie Chat now lives at chat.nibie.app.
