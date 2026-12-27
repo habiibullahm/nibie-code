@@ -4,9 +4,25 @@ import { useActionState } from "react";
 import Link from "next/link";
 import { signInAction, signUpAction } from "@/app/actions/auth";
 import { Brand } from "@/components/brand";
+import { ThemeSwitcher } from "@/components/theme-switcher";
 import type { AuthActionState } from "@/lib/auth/validation";
 
 type Props = { mode: "sign-in" | "sign-up"; productName: string; oauthError?: boolean };
+
+const AUTH_POINTS = [
+  {
+    title: "Effort levels per question",
+    body: "Choose Fast, Balanced, or High depending on how deep a reply needs to go.",
+  },
+  {
+    title: "Context kept in Rooms",
+    body: "Organize ongoing projects with shared files and focused threads.",
+  },
+  {
+    title: "Saved history and memory",
+    body: "Pick up any conversation where you left it, or start a temporary chat.",
+  },
+] as const;
 
 export function AuthForm({ mode, productName, oauthError = false }: Props) {
   const isSignUp = mode === "sign-up";
@@ -14,43 +30,80 @@ export function AuthForm({ mode, productName, oauthError = false }: Props) {
   const [state, formAction, pending] = useActionState<AuthActionState | null, FormData>(action, null);
 
   return (
-    <main className="auth-page">
-      <section className="auth-card">
+    <div className="auth-split">
+      <aside className="auth-brand-panel" aria-label={`${productName} overview`}>
         <Brand href="/" label={productName} />
-        <h1 className="auth-title">{isSignUp ? "Create your account" : "Sign in"}</h1>
-        <p className="auth-subtitle">{isSignUp ? "A quiet space for your conversations." : "Continue to your workspace."}</p>
 
-        <form action="/auth/google" className="auth-providers" method="get">
-          {oauthError && <p role="alert" className="auth-error">Sign-in could not be completed. Please try again.</p>}
-          <button className="auth-google" disabled={pending} type="submit">
-            <GoogleMark />
-            Continue with Google
-          </button>
-        </form>
-        <p className="auth-divider">or</p>
+        <div className="auth-brand-body">
+          <span className="auth-brand-rule" aria-hidden="true" />
+          <h2 className="auth-brand-title">A personal AI workspace for thinking, writing, and code.</h2>
+          <p className="auth-brand-lead">
+            Choose Fast, Balanced, or High per question, keep context in Rooms, and pick up any conversation where you left it.
+          </p>
+          <ul className="auth-brand-list">
+            {AUTH_POINTS.map((point) => (
+              <li key={point.title}>
+                <h3>{point.title}</h3>
+                <p>{point.body}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
 
-        <form action={formAction} className="auth-form">
-          <div className="auth-field">
-            <label htmlFor="email">Email</label>
-            <input autoComplete="email" id="email" maxLength={254} name="email" required type="email" />
+        <nav className="auth-brand-links" aria-label="Workspace links">
+          <Link href="/demo">Try the public demo</Link>
+          <Link href="/">Back to home</Link>
+        </nav>
+      </aside>
+
+      <div className="auth-form-pane">
+        <header className="auth-topbar">
+          <div className="auth-mobile-brand">
+            <Brand href="/" label={productName} />
           </div>
-          <div className="auth-field">
-            <label htmlFor="password">Password</label>
-            <input autoComplete={isSignUp ? "new-password" : "current-password"} id="password" maxLength={256} minLength={8} name="password" required type="password" />
+          <div className="auth-topbar-controls">
+            <ThemeSwitcher />
           </div>
-          {state?.error && <p role="alert" className="auth-error">{state.error}</p>}
-          {state?.message && <p role="status" className="auth-message">{state.message}</p>}
-          <button className="auth-submit" disabled={pending} type="submit">
-            {pending ? "Please wait…" : isSignUp ? "Create account" : "Sign in"}
-          </button>
-        </form>
+        </header>
 
-        <p className="auth-switch">
-          {isSignUp ? "Already have an account? " : "New here? "}
-          <Link href={isSignUp ? "/login" : "/signup"}>{isSignUp ? "Sign in" : "Create an account"}</Link>
-        </p>
-      </section>
-    </main>
+        <main className="auth-main">
+          <section className="auth-card">
+            <h1 className="auth-title">{isSignUp ? "Create your account" : "Sign in"}</h1>
+            <p className="auth-subtitle">{isSignUp ? "A quiet space for your conversations." : "Continue to your workspace."}</p>
+
+            <form action="/auth/google" className="auth-providers" method="get">
+              {oauthError && <p role="alert" className="auth-error">Sign-in could not be completed. Please try again.</p>}
+              <button className="auth-google" disabled={pending} type="submit">
+                <GoogleMark />
+                Continue with Google
+              </button>
+            </form>
+            <p className="auth-divider">or</p>
+
+            <form action={formAction} className="auth-form">
+              <div className="auth-field">
+                <label htmlFor="email">Email</label>
+                <input autoComplete="email" id="email" maxLength={254} name="email" required type="email" />
+              </div>
+              <div className="auth-field">
+                <label htmlFor="password">Password</label>
+                <input autoComplete={isSignUp ? "new-password" : "current-password"} id="password" maxLength={256} minLength={8} name="password" required type="password" />
+              </div>
+              {state?.error && <p role="alert" className="auth-error">{state.error}</p>}
+              {state?.message && <p role="status" className="auth-message">{state.message}</p>}
+              <button className="auth-submit" disabled={pending} type="submit">
+                {pending ? "Please wait…" : isSignUp ? "Create account" : "Sign in"}
+              </button>
+            </form>
+
+            <p className="auth-switch">
+              {isSignUp ? "Already have an account? " : "New here? "}
+              <Link href={isSignUp ? "/login" : "/signup"}>{isSignUp ? "Sign in" : "Create an account"}</Link>
+            </p>
+          </section>
+        </main>
+      </div>
+    </div>
   );
 }
 
