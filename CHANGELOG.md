@@ -35,6 +35,7 @@ What's new in Nibie Chat.
 
 ### Fixed
 
+- Link previews, canonical URLs, the sitemap, and robots.txt now fall back to the deployment's production host when `NEXT_PUBLIC_APP_URL` is not set.
 - On a phone, the landing hero demo scrolls the conversation so the Room reply, citation, and source stay visible above the message box.
 - The Nibie Chat name in the sidebar and header no longer flickers while a page loads.
 - Opening Sign in or Sign up while you're already signed in takes you straight to chat.
@@ -55,6 +56,7 @@ What's new in Nibie Chat.
 
 ### Changed
 
+- Updated the shared product menu so Nibie Moment appears as available, with pointer cursors and larger footer link targets.
 - Sign-in from NibieRouter now works once per ticket, and stops when the ticket belongs to a different account than the one already linked.
 - The landing page now plays a short product demo in the hero, and What Nibie does follows Rooms, Fast / Balanced / High, and saved threads as you scroll. Reduced motion shows the finished states.
 - The home, Docs, Changelog, and Privacy pages now share the Nibie header and footer: a Products button opens the other Nibie products, and the footer lists them under More from Nibie.
@@ -90,6 +92,7 @@ What's new in Nibie Chat.
 
 ### Security
 
+- Updated application, API, and build dependencies to address reported security advisories.
 - Updates the application framework to address security issues.
 - Action audit records can no longer be forged from a signed-in browser session; only Nibie's server Action Runtime can write them.
 

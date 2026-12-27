@@ -3,9 +3,17 @@ import { getPublicAppUrl } from "@/lib/config/app-url";
 
 type Env = NodeJS.ProcessEnv | Record<string, string | undefined>;
 
-// Production metadata must not invent an origin. Development can use the local app URL.
+// Production metadata uses NEXT_PUBLIC_APP_URL, falling back to Vercel's production host when valid.
 export function getPublicMetadataOrigin(env: Env = process.env) {
-  if (!env.NEXT_PUBLIC_APP_URL && env.NODE_ENV === "production") return undefined;
+  if (!env.NEXT_PUBLIC_APP_URL && env.NODE_ENV === "production") {
+    const host = env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+    if (!host || host.includes("://") || /\s/.test(host)) return undefined;
+    try {
+      return getPublicAppUrl({ ...env, NEXT_PUBLIC_APP_URL: `https://${host}` });
+    } catch {
+      return undefined;
+    }
+  }
   return getPublicAppUrl(env);
 }
 
