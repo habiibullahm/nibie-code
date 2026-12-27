@@ -56,6 +56,7 @@ What's new in Nibie Chat.
 
 ### Changed
 
+- Updated the sign-in and sign-up pages to a two-panel layout on desktop with a product overview panel, theme switcher, and mobile-first reflow.
 - Updated the Nibie Chat brand mark, joined NibieChat wordmark, icons, and link preview image.
 - Updated the shared product menu so Nibie Moment appears as available, with pointer cursors and larger footer link targets.
 - Sign-in from NibieRouter now works once per ticket, and stops when the ticket belongs to a different account than the one already linked.
