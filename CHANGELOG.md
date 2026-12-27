@@ -56,6 +56,7 @@ What's new in Nibie Chat.
 
 ### Changed
 
+- Updated the Nibie Chat brand mark, joined NibieChat wordmark, icons, and link preview image.
 - Updated the shared product menu so Nibie Moment appears as available, with pointer cursors and larger footer link targets.
 - Sign-in from NibieRouter now works once per ticket, and stops when the ticket belongs to a different account than the one already linked.
 - The landing page now plays a short product demo in the hero, and What Nibie does follows Rooms, Fast / Balanced / High, and saved threads as you scroll. Reduced motion shows the finished states.

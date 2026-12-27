@@ -20,14 +20,18 @@ export function BrandMark({ activity = "idle" }: { activity?: BrandActivity }) {
 
 function LogoMark() {
   return <svg viewBox={logoViewBox}>
-    <path className="logo-fold" fill="var(--logo-fold)" d={logoFoldPath} />
-    <path className="logo-body" fill="var(--logo-body)" d={logoBodyPath} />
+    <path className="logo-body" fill="var(--logo-body)" fillRule="evenodd" d={logoBodyPath} />
+    <path className="logo-fold" fill="var(--logo-fold)" fillRule="evenodd" d={logoFoldPath} />
   </svg>;
 }
 
 export function Brand({ variant = "lockup", size = "default", href, label, activity = "idle" }: Props) {
   const className = `brand-lockup${size === "large" ? " is-large" : ""}`;
-  const content = <>{variant !== "wordmark" && <BrandMark activity={activity} />}{variant !== "mark" && <span>{getWordmark()}</span>}</>;
+  const wordmark = getWordmark();
+  const wordmarkNode = wordmark === "Nibie Chat"
+    ? <><span className="sr-only">{wordmark}</span><span className="brand-wordmark" aria-hidden="true">Nibie<span className="brand-wordmark-suffix">Chat</span></span></>
+    : <span>{wordmark}</span>;
+  const content = <>{variant !== "wordmark" && <BrandMark activity={activity} />}{variant !== "mark" && wordmarkNode}</>;
   return href
     ? <Link href={href} className={className} aria-label={label ?? getProductName()}>{content}</Link>
     : <span className={className}>{content}</span>;
