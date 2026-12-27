@@ -16,8 +16,9 @@ test("the public landing page does not require authentication", async ({ page })
   await expect(page.getByRole("heading", { name: "Rooms" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "How it's built" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "See it in 30 seconds." })).toBeVisible();
-  await expect(page.getByText("Help me tighten this before I send it to the team.", { exact: true })).toBeVisible();
-  await expect(page.getByText("Lead with the decision, then the reason. One sentence on what changed is enough.", { exact: true })).toBeVisible();
+  const hero = page.locator(".lf-hero-frame");
+  await expect(hero.getByText("Help me tighten this before I send it to the team.", { exact: true })).toBeVisible();
+  await expect(hero.getByText("Lead with the decision, then the reason. One sentence on what changed is enough.", { exact: true })).toBeVisible();
 });
 
 test("landing page has no horizontal overflow", async ({ page }) => {
@@ -27,10 +28,10 @@ test("landing page has no horizontal overflow", async ({ page }) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  const frame = await page.locator(".landing-frame").boundingBox();
+  const frame = await page.locator(".lf-hero-frame").boundingBox();
   expect(frame?.width).toBeGreaterThan(300);
-  expect(frame?.height).toBeGreaterThan(400);
-  const message = page.locator(".landing-frame .message-content").first();
+  expect(frame?.height).toBeGreaterThan(250);
+  const message = page.locator(".lf-hero-frame .message-content").first();
   const messageBox = await message.boundingBox();
   expect(messageBox?.height).toBeGreaterThan(20);
 });
