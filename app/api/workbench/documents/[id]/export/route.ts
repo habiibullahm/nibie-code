@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getAuthenticatedUser } from "@/lib/auth/get-user";
 import { sanitizeModelOutput } from "@/lib/ai/sanitize-model-output";
+import { WORKBENCH_UI_ENABLED } from "@/lib/workbench/flags";
 import { getWorkbenchDocument } from "@/lib/workbench/read";
 import {
   parseWorkbenchExportFormat,
@@ -15,6 +16,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
+  if (!WORKBENCH_UI_ENABLED) return NextResponse.json({ error: "Not found." }, { status: 404 });
   const supabase = await createSupabaseServerClient();
   if (!await getAuthenticatedUser(supabase)) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });

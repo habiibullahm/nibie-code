@@ -9,6 +9,10 @@ describe("cloudflare cron mapping", () => {
     expect(purge.headers.get("authorization")).toBe("Bearer s3cret");
   });
 
+  it("routes the usage reconciliation schedule", () => {
+    expect(new URL(cronRequest("*/15 * * * *", "s3cret").url).pathname).toBe("/api/cron/reconcile-usage");
+  });
+
   it("fails closed on an unknown schedule or a missing secret", () => {
     expect(() => cronRequest("1 1 * * *", "s3cret")).toThrow(/No route mapped/);
     expect(() => cronRequest("15 3 * * *", undefined)).toThrow(/CRON_SECRET/);

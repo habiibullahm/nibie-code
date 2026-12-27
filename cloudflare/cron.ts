@@ -1,6 +1,7 @@
 // Worker cron triggers are declared in wrangler.jsonc. Each cron expression here must also be listed there.
 export const cronRoutes: Readonly<Record<string, string>> = {
   "15 3 * * *": "/api/cron/purge-temporary-chats",
+  "*/15 * * * *": "/api/cron/reconcile-usage",
 };
 
 // Placeholder origin: the request goes straight to the in-Worker Next handler and never hits the network.

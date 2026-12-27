@@ -17,6 +17,7 @@ import {
   workbenchReviseMessages,
   type WorkbenchSelectionSpan,
 } from "@/lib/workbench/prompt";
+import { WORKBENCH_UI_ENABLED } from "@/lib/workbench/flags";
 import { workbenchContentLimit } from "@/lib/workbench/types";
 import { parseWorkbenchInstruction, validateWorkbenchId } from "@/lib/workbench/validation";
 
@@ -35,6 +36,7 @@ function event(type: string, data: unknown) {
 }
 
 export async function POST(request: Request) {
+  if (!WORKBENCH_UI_ENABLED) return NextResponse.json({ error: "Not found." }, { status: 404 });
   const requestId = requestIdFrom(request);
   let body: unknown;
   try {

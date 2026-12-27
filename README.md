@@ -238,8 +238,9 @@ Worker cron triggers are declared in `wrangler.jsonc`. `cloudflare/worker.ts` re
 | Schedule | Route |
 | --- | --- |
 | `15 3 * * *` | `/api/cron/purge-temporary-chats` |
+| `*/15 * * * *` | `/api/cron/reconcile-usage`: gives back credits and budget held by replies that crashed |
 
-`/api/cron/reconcile-usage` is not scheduled. The Worker bundle is about 4.3 MB gzipped, which needs the Workers Paid plan.
+The Worker bundle is about 4.3 MB gzipped, which needs the Workers Paid plan.
 
 ### Testing
 
