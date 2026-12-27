@@ -344,8 +344,8 @@ const UIC = { bg: '#171717', raised: '#1f1f1f', muted: '#242424', hover: '#2b2b2
   text: '#e7e7e7', text2: '#c7c7c7', text3: '#8f8f8f', cream: '#f0efec', terra: '#D97757', pick: C.orange };
 const FW = 960 / cam(8.5), FH = 540 / cam(8.5), VK = FW * 2 / 1600; // world size of the display when it fills the frame
 const FONT = { h: px => `600 ${px}px "Bricolage Grotesque"`, r: px => `400 ${px}px Onest`, m: px => `500 ${px}px Onest` };
-const LOGO_FOLD = new Path2D('M90.5 48.7 C96 45 103 42 109.5 42.1 C117 42.2 122.5 46 123 52.5 C123.5 62 115 78.5 99 79.7 C92 80.2 85 76.5 77 71 C73 69.5 66 76.5 54.5 78 C43 78 35.5 68 34 60 C33.6 53 40 48.5 48 48.5 L48 40 Z');
-const LOGO_BODY = new Path2D('M56 20.2 C66 20.2 75 25 81 33 C85 38.5 88 44 90.5 48.7 C95 55.5 101 62.5 110 63 C118 63.4 122.5 58 122.8 52.5 C121 61 110 70.5 94 72.5 C84 72.5 76 66 69 60 C62 54 55 49.8 48 49.8 C41 49.8 34.5 53 34 58.5 C33 55 31.8 50 31.8 45 C31.8 31 42 20.2 56 20.2Z');
+const LOGO_BODY = new Path2D('M3.5 41.84C3.5 21.26 13.3 9.5 29.96 8.52C29.96 17.34 19.18 19.3 18.2 28.12C27.02 27.14 33.88 33.51 33.88 42.82C33.88 52.62 27.51 58.5 18.69 58.5C9.38 58.5 3.5 51.64 3.5 41.84Z');
+const LOGO_FOLD = new Path2D('M38.68 46.6C38.68 31.9 45.68 23.5 57.58 22.8C57.58 29.1 49.88 30.5 49.18 36.8C55.48 36.1 60.38 40.65 60.38 47.3C60.38 54.3 55.83 58.5 49.53 58.5C42.88 58.5 38.68 53.6 38.68 46.6Z');
 
 // what happens when, shared by the picture and the sound
 const EV = {
@@ -375,8 +375,8 @@ function txt(s, x, y, font, color, align = 'left', ls = 0) {
 }
 const tw = (s, font, ls = 0) => { ctx.font = font; ctx.letterSpacing = ls + 'px'; const w = ctx.measureText(s).width; ctx.letterSpacing = '0px'; return w; };
 function logo(x, y, h) { // top-left at x, y; height h
-  const s = h / 62; ctx.save(); ctx.transform(s, 0, 0, s, x - 31 * s, y - 19 * s);
-  ctx.fillStyle = UIC.terra; ctx.fill(LOGO_FOLD); ctx.fillStyle = UIC.cream; ctx.fill(LOGO_BODY); ctx.restore();
+  const s = h / 64; ctx.save(); ctx.transform(s, 0, 0, s, x, y);
+  ctx.fillStyle = UIC.cream; ctx.fill(LOGO_BODY); ctx.fillStyle = '#9b82e6'; ctx.fill(LOGO_FOLD); ctx.restore();
 }
 function stroke(color, w, fn) { ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); fn(); ctx.stroke(); }
 const iconPlus = (x, y, s, c) => stroke(c, 1.8, () => { ctx.moveTo(x - s, y); ctx.lineTo(x + s, y); ctx.moveTo(x, y - s); ctx.lineTo(x, y + s); });

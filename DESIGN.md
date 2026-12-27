@@ -44,8 +44,9 @@ Tokens live in `app/globals.css` under `:root, :root[data-theme="dark"]`, which 
 | `--landing-primary-hover` | `#c4684a` | Landing primary hover |
 | `--landing-primary-active` | `#bf694d` | Landing primary active |
 | `--landing-primary-fg` | `#171717` | Landing primary label in both themes |
-| `--brand-terracotta` | `#d97757` | Logo fold (`--logo-fold`) |
-| `--logo-body` | `#f0efec` | Logo body |
+| `--brand-terracotta` | `#d97757` | Brand accent token |
+| `--logo-body` | `#f0efec` | Logo body (`#2a2823` light) |
+| `--logo-fold` | `#9b82e6` | Chat Cadence mark accent and wordmark suffix (`#6b4fbb` light) |
 | `--link` | `#c8c8c8` | Inline links |
 | `--focus` | `#9a9a9a` | Focus outline |
 | `--disabled-bg` / `--disabled-fg` | `#303030` / `#6f6f6f` | Disabled controls |
@@ -53,7 +54,8 @@ Tokens live in `app/globals.css` under `:root, :root[data-theme="dark"]`, which 
 
 ### Accent rule
 
-- `--accent #d97757` is reserved for **the single primary button** and **the logo**. Do not use it for icons, links, kickers, borders, or glows.
+- `--accent #d97757` is reserved for **the single primary button** and the Send button. Do not use it for icons, links, kickers, borders, or glows.
+- The Nibie Chat Cadence mark accent and joined `Chat` wordmark suffix use identity plum (`#9b82e6` dark, `#6b4fbb` light; >= 4.5:1 AA on both surfaces). Keep unrelated UI controls neutral or terracotta per the rule above.
 - Primary button: background `#d97757`, text `#171717`. On hover the background is `#c4684a`. On active it is `#bf694d`, about 12% darker.
 - `.landing-button` uses `--landing-primary` / `--landing-primary-fg` so the fill stays `#d97757` with `#171717` text in both themes. Dark `--accent-hover` is `#c4684a`. `--accent-active` is `#bf694d`.
 - **Light theme:** keep the primary button at `#d97757` with `#171717` text (5.74:1). Do not use light-theme `--accent` (olive) or `--brand-terracotta #c4623a` as the button fill. `#171717` on `#c4623a` measures only 4.40:1, and `#fcfbf9` on it measures 3.94:1. Both fail AA.
@@ -67,7 +69,9 @@ Tokens live in `app/globals.css` under `:root, :root[data-theme="dark"]`, which 
 | `--text-2 #c7c7c7` on `#171717` | 10.6:1 | AAA |
 | `--text-3 #a6a6a6` on `#171717` | 7.36:1 | AAA |
 | `--text-4 #8f8f8f` on `#171717` | 5.54:1 | AA |
-| `#d97757` on `#171717` (logo or accent shapes) | 5.74:1 | AA |
+| `#9b82e6` on `#171717` (Chat mark accent / wordmark suffix, dark) | 5.74:1 | AA |
+| `#6b4fbb` on `#fcfbf9` (Chat mark accent / wordmark suffix, light) | 5.87:1 | AA |
+| `#d97757` on `#171717` (primary fill) | 5.74:1 | AA |
 | `#171717` on `#d97757` (primary label) | 5.74:1 | AA |
 | `#171717` on `#c4684a` (hover) | 4.63:1 | AA |
 | `#171717` on `#bf694d` (active) | 4.56:1 | AA. This is the darkest allowed value. |

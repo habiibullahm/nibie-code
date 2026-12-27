@@ -60,7 +60,7 @@
   --mark-bg: var(--bg-muted);
   --mark-fg: var(--text);
   --logo-body: #f0efec;
-  --logo-fold: var(--brand-terracotta);
+  --logo-fold: #9b82e6;
   --shadow-sm: 0 1px 2px #00000033;
   --shadow-composer: 0 8px 24px #0000002e, 0 1px 2px #00000040;
   --shadow-composer-focus: 0 8px 24px #0000002e, 0 1px 2px #00000040;
@@ -117,7 +117,7 @@
   --mark-bg: #59614b;
   --mark-fg: #fcfbf9;
   --logo-body: #2a2823;
-  --logo-fold: var(--brand-terracotta);
+  --logo-fold: #6b4fbb;
   --shadow-sm: 0 1px 2px #17160d08;
   --shadow-composer: 0 5px 18px #29282110, 0 1px 2px #2928210a;
   --shadow-composer-focus: 0 5px 20px #29282114, 0 0 0 3px #626a5333;
@@ -168,7 +168,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, textarea:focus-visi
 .workspace-sidebar.is-collapsed { flex-basis: 64px; width: 64px; padding: 14px 8px 12px; }
 .workspace-sidebar.is-collapsed .sidebar-top { flex-direction: column; justify-content: flex-start; gap: 12px; padding: 0 0 18px; }
 .workspace-sidebar.is-collapsed .brand-lockup { justify-content: center; width: 36px; height: 36px; }
-.workspace-sidebar.is-collapsed .brand-mark { width: 26px; height: 26px; }
+.workspace-sidebar.is-collapsed .brand-mark { width: 24px; height: 24px; }
 .rail-brand-toggle { position: relative; display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 9px; color: var(--text-3); background: transparent; cursor: pointer; }
 .rail-brand-toggle:hover, .rail-brand-toggle:focus-visible { color: var(--text); background: var(--hover); }
 .rail-brand-toggle .brand-mark, .rail-brand-toggle-icon { transition: opacity .12s ease; }
@@ -186,12 +186,13 @@ button:focus-visible, a:focus-visible, select:focus-visible, textarea:focus-visi
 .workspace-sidebar > .sidebar-top, .workspace-sidebar > .new-chat-button, .workspace-sidebar > .account-area { flex: none; }
 .sidebar-top { display: flex; align-items: center; justify-content: space-between; padding: 0 5px 25px 4px; }
 .sidebar-controls { display: flex; align-items: center; gap: 2px; }
-.brand-lockup { display: inline-flex; align-items: center; gap: 9px; color: var(--text); text-decoration: none; font-family: var(--font-brand); font-weight: 650; letter-spacing: -.04em; font-size: 19px; }
-.brand-mark { display: grid; place-items: center; flex: none; width: 27px; height: 27px; color: var(--mark-fg); background: var(--mark-bg); border-radius: 9px; font-size: 19px; font-weight: 400; letter-spacing: -.08em; padding-right: 2px; line-height: 1; }
+.brand-lockup { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-family: var(--font-brand); font-weight: 600; letter-spacing: 0; font-size: 18px; line-height: 1; white-space: nowrap; }
+.brand-wordmark-suffix { color: var(--logo-fold); }
+.brand-mark { display: grid; place-items: center; flex: none; width: 22px; height: 22px; color: var(--mark-fg); background: var(--mark-bg); border-radius: 9px; font-size: 19px; font-weight: 400; letter-spacing: -.08em; padding-right: 2px; line-height: 1; }
 .brand-mark img, .brand-mark svg { display: block; width: 100%; height: 100%; }
 .brand-mark.has-asset { background: transparent; padding: 0; border-radius: 0; }
 .brand-lockup.is-large { font-size: 24px; gap: 11px; }
-.brand-lockup.is-large .brand-mark { width: 34px; height: 34px; font-size: 24px; border-radius: 11px; }
+.brand-lockup.is-large .brand-mark { width: 30px; height: 30px; font-size: 24px; border-radius: 11px; }
 .icon-button { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 9px; color: var(--text-3); background: transparent; cursor: pointer; }
 .icon-button:hover { background: var(--hover); color: var(--text); }
 .icon-button.is-active { background: var(--active); color: var(--emphasis); }
@@ -1436,6 +1437,20 @@ a.message-source-title:hover { text-decoration: underline; text-decoration-thick
   --color-paper-2: var(--text-3);
   --color-focus: var(--focus);
   --color-focus-graphite: var(--focus);
+  --font-bricolage: var(--font-display);
+  --font-wordmark: var(--font-brand);
+}
+
+/* Chat's footer uses the sidebar surface in both themes, so .on-graphite follows the active color-scheme. */
+.on-graphite {
+  --color-identity-nibie: inherit;
+  --color-identity-cloud: inherit;
+  --color-identity-chat: inherit;
+  --color-identity-pocket: inherit;
+  --color-identity-moment: inherit;
+  --color-identity-learn: inherit;
+  --color-identity-stack: inherit;
+  --color-identity-console: inherit;
 }
 
 /* Chat keeps its terracotta primary (DESIGN.md §2, accent rule) in both themes instead of the shared Chat purple. */

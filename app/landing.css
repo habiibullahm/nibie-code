@@ -144,6 +144,7 @@
   --text-body: #d0d0d0;
   --emphasis: #c8c8c8;
   --logo-body: #f0efec;
+  --logo-fold: #9b82e6;
   --shadow-sm: 0 1px 2px #0003;
   --shadow-composer: 0 8px 24px #0000002e, 0 1px 2px #00000040;
   --shadow-menu: 0 14px 36px #0000008c, 0 2px 8px #00000059;
@@ -170,7 +171,7 @@
 }
 .lf-brand { margin-bottom: 16px; padding: 0 6px; }
 .lf-brand .brand-lockup { gap: 8px; font-size: 14px; letter-spacing: -.01em; }
-.lf-brand .brand-mark { width: 22px; height: 22px; }
+.lf-brand .brand-mark { width: 18px; height: 18px; }
 .lf-new, .lf-rooms, .lf-item, .lf-room-thread, .lf-room-head, .lf-room-mem, .lf-memory, .lf-source, .lf-saved {
   display: flex;
   align-items: center;
@@ -328,7 +329,7 @@
   border-radius: 8px;
   background: var(--bg-muted);
 }
-.lf-badge .brand-mark { width: 18px; height: 13px; }
+.lf-badge .brand-mark { width: 16px; height: 16px; }
 .landing-frame .lf-assistant { flex: 1; min-width: 0; max-width: none; padding-top: 0; color: var(--text); font-size: 13.5px; line-height: 1.55; }
 .landing-frame .lf-author { margin: 0 0 6px; color: var(--text-3); font-size: 12px; font-weight: 550; line-height: 1.4; }
 .landing-frame .lf-assistant p { margin: 0 0 8px; }
