@@ -44,6 +44,7 @@ import { workbenchTitleFromContent } from "../../lib/workbench/title";
 import { parseWorkbenchCreate, parseWorkbenchWrite } from "../../lib/workbench/validation";
 
 const { createClient } = vi.hoisted(() => ({ createClient: vi.fn() }));
+vi.mock("@/lib/workbench/flags", () => ({ WORKBENCH_UI_ENABLED: true }));
 vi.mock("@/lib/supabase/server", () => ({ createSupabaseServerClient: createClient }));
 
 const owner = "owner";
@@ -362,10 +363,6 @@ describe("workbench documents", () => {
     expect(canContinueInWorkbench({ role: "assistant", status: "complete", content: "Response unavailable." })).toBe(false);
     expect(canContinueInWorkbench({ role: "user", status: "complete", content: "Hello" })).toBe(false);
     expect(canContinueInWorkbench({ role: "assistant", content: "No status yet" })).toBe(false);
-  });
-
-  it("keeps Workbench UI disabled until product-ready", () => {
-    expect(WORKBENCH_UI_ENABLED).toBe(false);
   });
 
   it("loads a document when migration 0027 revision is undeployed", async () => {

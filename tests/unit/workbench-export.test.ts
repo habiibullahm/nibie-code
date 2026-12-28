@@ -4,6 +4,7 @@ import { GET } from "../../app/api/workbench/documents/[id]/export/route";
 const { createClient, getUser, readDocument } = vi.hoisted(() => ({
   createClient: vi.fn(), getUser: vi.fn(), readDocument: vi.fn(),
 }));
+vi.mock("@/lib/workbench/flags", () => ({ WORKBENCH_UI_ENABLED: true }));
 vi.mock("@/lib/supabase/server", () => ({ createSupabaseServerClient: createClient }));
 vi.mock("@/lib/auth/get-user", () => ({ getAuthenticatedUser: getUser }));
 vi.mock("@/lib/workbench/read", () => ({ getWorkbenchDocument: readDocument }));

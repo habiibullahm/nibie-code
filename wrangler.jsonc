@@ -16,5 +16,5 @@
     "NIBIE_SSO_ENABLED": "true"
   },
   // Keep in sync with cloudflare/cron.ts. Times are UTC.
-  "triggers": { "crons": ["15 3 * * *"] }
+  "triggers": { "crons": ["15 3 * * *", "*/15 * * * *"] }
 }

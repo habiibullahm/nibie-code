@@ -5,6 +5,7 @@ import { getAuthenticatedUser } from "@/lib/auth/get-user";
 import { sanitizeModelOutput } from "@/lib/ai/sanitize-model-output";
 import { schemaUnavailable } from "@/lib/chat/schema-error";
 import { isTemporaryConversation } from "@/lib/chat/temporary";
+import { WORKBENCH_UI_ENABLED } from "@/lib/workbench/flags";
 import { canContinueInWorkbench } from "@/lib/workbench/offer";
 import { workbenchTitleFromContent } from "@/lib/workbench/title";
 import {
@@ -55,6 +56,8 @@ const versionSelect = "id,source,title,content,document_revision,revision_run_id
 const versionSummarySelect = "id,source,title,document_revision,created_at";
 
 async function authenticatedClient() {
+  // Server Actions stay callable while the UI is hidden.
+  if (!WORKBENCH_UI_ENABLED) throw new Error(unavailable);
   const supabase = await createSupabaseServerClient();
   const user = await getAuthenticatedUser(supabase);
   if (!user) throw new Error(sessionFailed);
