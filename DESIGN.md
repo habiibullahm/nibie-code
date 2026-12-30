@@ -156,7 +156,7 @@ Use this fixed scale and nothing else:
 **Footer**
 - Proposed (2026-12-13, pending the owner's review): the shared Nibie footer from `@nibie/ui` (`components/site-footer.tsx`), on the `--bg-sidebar` surface with a `--border-soft` top border.
 - Chat's own columns come first (Product: Features, Docs, Changelog, Open Nibie Chat. Project: Privacy, Source on GitHub), then "More from Nibie" with the other products.
-- The brand column uses the shared Nibie copyright. The bottom bar keeps **Built by Muhammad Habiibullah**.
+- The last row is the shared Nibie one: copyright, Privacy, Nibie mark. **Built by Muhammad Habiibullah** sits above it.
 
 ## 7. Accessibility
 
