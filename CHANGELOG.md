@@ -57,6 +57,7 @@ What's new in Nibie Chat.
 
 ### Changed
 
+- The footer on public pages ends in one row with the copyright, the Privacy link, and the Nibie logo.
 - Updated the sign-in and sign-up pages to a two-panel layout on desktop with a product overview panel, theme switcher, and mobile-first reflow.
 - Updated the Nibie Chat brand mark, joined NibieChat wordmark, icons, and link preview image.
 - Updated the shared product menu so Nibie Moment appears as available, with pointer cursors and larger footer link targets.

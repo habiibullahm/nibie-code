@@ -1,5 +1,4 @@
 import { SiteFooter as NibieFooter } from "@nibie/ui";
-import { getProductName } from "@/lib/config/branding";
 import { githubRepoUrl } from "@/lib/routes";
 
 /*
@@ -7,7 +6,6 @@ import { githubRepoUrl } from "@/lib/routes";
  * The credit line from DESIGN.md §6 stays, in the bottom bar.
  */
 export function SiteFooter() {
-  const productName = getProductName();
   return <NibieFooter
     locale="en"
     product="chat"
@@ -25,12 +23,11 @@ export function SiteFooter() {
       {
         title: "Project",
         links: [
-          { label: "Privacy", href: "/privacy" },
           { label: "Source on GitHub", href: githubRepoUrl },
         ],
       },
     ]}
-    copyright={`© 2026 ${productName}`}
+    legal={[{ label: "Privacy", href: "/privacy" }]}
     bottom={<p className="m-0">Built by Muhammad Habiibullah</p>}
   />;
 }
