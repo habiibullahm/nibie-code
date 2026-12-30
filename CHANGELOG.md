@@ -32,6 +32,7 @@ What's new in Nibie Chat.
 - Attach up to three text-based files—text, Markdown, CSV, JSON, source code, or text-based PDFs—to a conversation. Nibie can answer follow-up questions from their contents, and the files stay with that conversation.
 - Add private Room files including DOCX and source formats; Nibie can find relevant text excerpts in the current Room when answering a question.
 - Long conversations keep their thread: Nibie maintains a short summary of earlier messages in the background, so replies stay grounded in older context while recent messages are still used word for word.
+- Search pages and Nibie products from the header on public pages: open it with ⌘K or Ctrl K, press Enter for the first result, and Escape to close.
 
 ### Fixed
 
