@@ -180,6 +180,8 @@ test.describe("mobile section tabs", () => {
     })).toBe(true);
     await page.setViewportSize({ width: 1440, height: 844 });
     await expect(settings(page).getByRole("tablist")).toHaveAttribute("aria-orientation", "vertical");
+    // Let the desktop layout paint. Two resizes within one frame never reach the ResizeObserver.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     await page.setViewportSize({ width, height: 844 });
     await expect(navigation).toHaveAttribute("aria-orientation", "horizontal");
     await expect.poll(() => last.evaluate((element) => {
