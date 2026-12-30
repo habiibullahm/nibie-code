@@ -1,3 +1,4 @@
+import { SiteSearch } from "./site-search";
 import Link from "next/link";
 import { SiteHeader as NibieHeader } from "@nibie/ui";
 import { demoPath, githubRepoUrl } from "@/lib/routes";
@@ -11,19 +12,26 @@ import { demoPath, githubRepoUrl } from "@/lib/routes";
  * primary. The phone menu still ends with the full-width primary button, as before.
  */
 export function SiteHeader({ currentPage }: { currentPage?: "docs" | "privacy" }) {
+  const links = [
+    { label: "Features", href: "/#features" },
+    { label: "How it's built", href: "/#how-its-built" },
+    { label: "Docs", href: "/docs", current: currentPage === "docs" },
+    { label: "GitHub", href: githubRepoUrl },
+    { label: "Sign in", href: "/login" },
+  ];
   return <NibieHeader
+    productsButton="icon"
+    search={{
+      label: "Search",
+      shortcut: "⌘ K",
+      content: <SiteSearch links={[...links, { label: "Changelog", href: "/changelog" }, { label: "Privacy", href: "/privacy" }, { label: "Try the demo", href: demoPath }]} pages={"Pages"} products={"Products"} empty={"No results"} />,
+    }}
     locale="en"
     product="chat"
     homeHref="/"
     navLabel="Primary"
     collapseAt="lg"
-    nav={[
-      { label: "Features", href: "/#features" },
-      { label: "How it's built", href: "/#how-its-built" },
-      { label: "Docs", href: "/docs", current: currentPage === "docs" },
-      { label: "GitHub", href: githubRepoUrl },
-      { label: "Sign in", href: "/login" },
-    ]}
+    nav={links}
     actions={<div className="hidden lg:block">
       <Link className="landing-button landing-button-secondary landing-button-sm" href={demoPath}>Try the demo</Link>
     </div>}
