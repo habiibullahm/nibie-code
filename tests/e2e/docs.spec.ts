@@ -12,9 +12,10 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     await expect(page).toHaveTitle("Docs · Nibie Chat");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Make yourself at home.");
 
-    await page.screenshot({ path: testInfo.outputPath("docs-dark.png"), animations: "disabled" });
+    // Hiding the caret adds an inline style to the header search input, which React reports if it hydrates afterwards.
+    await page.screenshot({ path: testInfo.outputPath("docs-dark.png"), animations: "disabled", caret: "initial" });
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
-    await page.screenshot({ path: testInfo.outputPath("docs-light.png"), animations: "disabled" });
+    await page.screenshot({ path: testInfo.outputPath("docs-light.png"), animations: "disabled", caret: "initial" });
 
     if (width <= 760) await page.getByText("On this page", { exact: true }).click();
     const topics = page.getByRole("navigation", { name: "Documentation topics" }).getByRole("link");
